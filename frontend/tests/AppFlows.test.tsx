@@ -78,7 +78,7 @@ describe('Frontend flows, validation, concurrency/retry safety, and accessibilit
     expect(setCartSpy).not.toHaveBeenCalled();
 
     const results = await axe(container);
-    expect(results).toHaveNoViolations();
+    expect(results.violations).toEqual([]);
   });
 
   it('flags price changes in CartPage and allows accepting the new total', async () => {
