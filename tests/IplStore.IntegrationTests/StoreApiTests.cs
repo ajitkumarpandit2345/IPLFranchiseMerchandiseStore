@@ -22,16 +22,10 @@ public sealed class InMemoryApiFactory : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.ConfigureAppConfiguration((_, config) =>
-        {
-            config.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Cosmos:StorageProvider"] = "InMemory",
-                ["RateLimiting:SearchPermitLimit"] = _searchLimit.ToString(),
-                ["RateLimiting:CheckoutPermitLimit"] = "100",
-                ["RateLimiting:WindowSeconds"] = "60"
-            });
-        });
+        builder.UseSetting("Cosmos:StorageProvider", "InMemory");
+        builder.UseSetting("RateLimiting:SearchPermitLimit", _searchLimit.ToString());
+        builder.UseSetting("RateLimiting:CheckoutPermitLimit", "100");
+        builder.UseSetting("RateLimiting:WindowSeconds", "60");
     }
 }
 
