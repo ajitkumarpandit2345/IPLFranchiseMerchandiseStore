@@ -1,0 +1,27 @@
+# .NET
+bin/
+obj/
+out/
+.vs/
+*.user
+*.suo
+*.userprefs
+
+# Node / Vite / Frontend
+node_modules/
+dist/
+dist-ssr/
+*.local
+*.tsbuildinfo
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+
+# OS / Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

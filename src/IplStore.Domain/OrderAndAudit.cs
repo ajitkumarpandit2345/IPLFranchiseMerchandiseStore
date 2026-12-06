@@ -1,0 +1,49 @@
+namespace IplStore.Domain;
+
+public sealed class OrderLine
+{
+    public string ProductId { get; set; } = string.Empty;
+    public string ProductName { get; set; } = string.Empty;
+    public decimal UnitPriceInr { get; set; }
+    public int Quantity { get; set; }
+    public decimal LineTotalInr { get; set; }
+}
+
+public sealed class Order
+{
+    public string Id { get; set; } = string.Empty;
+    public string OrderId { get; set; } = string.Empty;
+    public string UserId { get; set; } = string.Empty;
+    public List<OrderLine> Lines { get; set; } = [];
+    public decimal SubtotalInr { get; set; }
+    public decimal ShippingInr { get; set; }
+    public decimal TotalInr { get; set; }
+    public DateTimeOffset CreatedAtUtc { get; set; }
+    public OrderStatus Status { get; set; } = OrderStatus.Confirmed;
+}
+
+public sealed class AuditLogEntry
+{
+    public string Id { get; set; } = string.Empty;
+    public string EntityId { get; set; } = string.Empty;
+    public string EntityType { get; set; } = string.Empty;
+    public string Actor { get; set; } = string.Empty;
+    public DateTimeOffset TimestampUtc { get; set; }
+    public string Field { get; set; } = string.Empty;
+    public string OldValue { get; set; } = string.Empty;
+    public string NewValue { get; set; } = string.Empty;
+    public string Reason { get; set; } = string.Empty;
+    public string CorrelationId { get; set; } = string.Empty;
+}
+
+public sealed class IdempotencyRecord
+{
+    public string Id { get; set; } = string.Empty;
+    public string UserId { get; set; } = string.Empty;
+    public string Scope { get; set; } = string.Empty;
+    public string Key { get; set; } = string.Empty;
+    public int StatusCode { get; set; }
+    public string ResponseJson { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAtUtc { get; set; }
+    public int Ttl { get; set; } = 86400;
+}

@@ -1,0 +1,160 @@
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { axe } from 'vitest-axe';
+import { ApiError, IplStoreApiClient } from '../src/api/client';
+import { ProductDetailPage } from '../src/pages/ProductDetailPage';
+import { CartPage } from '../src/pages/CartPage';
+import { CheckoutPage } from '../src/pages/CheckoutPage';
+import type { CartDto, OrderDto, ProductDto } from '../src/api/types';
+
+function makeProduct(overrides: Partial<ProductDto> = {}): ProductDto {
+  return {
+    id: 'mi-jersey',
+    name: 'MI Jersey',
+    type: 'Jersey',
+    franchise: 'Mumbai Indians',
+    description: 'Official MI jersey',
+    priceInr: 1999.0,
+    stockQuantity: 50,
+    stockStatus: 'InStock',
+    isLimitedEdition: false,
+    editionSize: null,
+    updatedAtUtc: '2026-12-06T10:00:00Z',
+    eTag: '"etag-1"',
+    ...overrides,
+  };
+}
+
+function makeCart(overrides: Partial<CartDto> = {}): CartDto {
+  return {
+    userId: 'asha',
+    items: [
+      {
+        productId: 'csk-cap',
+        productName: 'CSK Cap',
+        unitPriceAtAdd: 499.0,
+        currentUnitPrice: 499.0,
+        quantity: 2,
+        lineTotalInr: 998.0,
+        availableStock: 100,
+        priceChanged: false,
+        insufficientStock: false,
+      },
+    ],
+    subtotalInr: 998.0,
+    shippingInr: 99.0,
+    totalInr: 1097.0,
+    hasPriceChanges: false,
+    hasStockIssues: false,
+    canCheckout: true,
+    updatedAtUtc: '2026-12-06T10:00:00Z',
+    ...overrides,
+  };
+}
+
+describe('Frontend flows, validation, concurrency/retry safety, and accessibility', () => {
+  it('shows validation error when quantity exceeds 10 and passes axe accessibility check', async () => {
+    const client = new IplStoreApiClient('', 'asha');
+    vi.spyOn(client, 'getProduct').mockResolvedValue(makeProduct());
+    const setCartSpy = vi.spyOn(client, 'setCartItem');
+
+    const { container } = render(
+      <ProductDetailPage
+        client={client}
+        productId="mi-jersey"
+        onBack={() => {}}
+        onCartUpdated={() => {}}
+      />
+    );
+
+    await screen.findByText('MI Jersey');
+    const qtyInput = screen.getByLabelText(/Quantity/i);
+    await userEvent.clear(qtyInput);
+    await userEvent.type(qtyInput, '11');
+    await userEvent.click(screen.getByRole('button', { name: /Add to cart/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/between 1 and 10/i);
+    expect(setCartSpy).not.toHaveBeenCalled();
+
+    const results = await axe(container);
+    expect(results).toHaveNoViolations();
+  });
+
+  it('flags price changes in CartPage and allows accepting the new total', async () => {
+    const client = new IplStoreApiClient('', 'asha');
+    const staleCart = makeCart({
+      hasPriceChanges: true,
+      canCheckout: false,
+      items: [
+        {
+          productId: 'csk-cap',
+          productName: 'CSK Cap',
+          unitPriceAtAdd: 499.0,
+          currentUnitPrice: 549.0,
+          quantity: 2,
+          lineTotalInr: 1098.0,
+          availableStock: 100,
+          priceChanged: true,
+          insufficientStock: false,
+        },
+      ],
+      subtotalInr: 1098.0,
+      shippingInr: 0,
+      totalInr: 1098.0,
+    });
+    const acceptedCart = makeCart({
+      hasPriceChanges: false,
+      canCheckout: true,
+      subtotalInr: 1098.0,
+      shippingInr: 0,
+      totalInr: 1098.0,
+    });
+
+    vi.spyOn(client, 'getCart').mockResolvedValue(staleCart);
+    const acceptSpy = vi.spyOn(client, 'acceptCartPriceChanges').mockResolvedValue(acceptedCart);
+
+    render(<CartPage client={client} onProceedToCheckout={() => {}} onCartChanged={() => {}} />);
+
+    expect(await screen.findByText(/Price changed:/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Proceed to checkout/i })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole('button', { name: /Accept new total/i }));
+    await waitFor(() => expect(acceptSpy).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('button', { name: /Proceed to checkout/i })).toBeEnabled();
+  });
+
+  it('prevents double-submit on CheckoutPage and reuses the same orderId on retry after error', async () => {
+    const client = new IplStoreApiClient('', 'asha');
+    vi.spyOn(client, 'getCart').mockResolvedValue(makeCart());
+
+    const orderResult: OrderDto = {
+      orderId: 'ord-1',
+      userId: 'asha',
+      lines: [],
+      subtotalInr: 998.0,
+      shippingInr: 99.0,
+      totalInr: 1097.0,
+      createdAtUtc: '2026-12-06T10:00:00Z',
+      status: 'Confirmed',
+    };
+
+    const checkoutSpy = vi
+      .spyOn(client, 'checkout')
+      .mockRejectedValueOnce(new ApiError(503, { status: 503, detail: 'Temporary error' }))
+      .mockResolvedValueOnce(orderResult);
+
+    render(<CheckoutPage client={client} onOrderConfirmed={() => {}} onBackToCart={() => {}} />);
+
+    const placeBtn = await screen.findByRole('button', { name: /Place order/i });
+    await userEvent.click(placeBtn);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Temporary error/i);
+    const retryBtn = screen.getByRole('button', { name: /Retry/i });
+    await userEvent.click(retryBtn);
+
+    expect(await screen.findByText(/Order Confirmed!/i)).toBeInTheDocument();
+    expect(checkoutSpy).toHaveBeenCalledTimes(2);
+    expect(checkoutSpy.mock.calls[0][0]).toBe(checkoutSpy.mock.calls[1][0]);
+  });
+});

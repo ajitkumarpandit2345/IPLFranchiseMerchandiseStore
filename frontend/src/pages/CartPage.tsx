@@ -1,0 +1,190 @@
+import { useCallback, useEffect, useState } from 'react';
+import { IplStoreApiClient } from '../api/client';
+import type { CartDto } from '../api/types';
+import { formatInr, newClientId } from '../utils/format';
+import { ErrorBanner } from '../components/ErrorBanner';
+
+interface CartPageProps {
+  client: IplStoreApiClient;
+  onProceedToCheckout: () => void;
+  onCartChanged: () => void;
+}
+
+export function CartPage({ client, onProceedToCheckout, onCartChanged }: CartPageProps) {
+  const [cart, setCart] = useState<CartDto | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [busyProductId, setBusyProductId] = useState<string | null>(null);
+  const [acceptingPrices, setAcceptingPrices] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  const loadCart = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await client.getCart();
+      setCart(result);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setLoading(false);
+    }
+  }, [client]);
+
+  useEffect(() => {
+    void loadCart();
+  }, [loadCart]);
+
+  const handleQuantityChange = async (productId: string, quantity: number) => {
+    if (busyProductId) return;
+    setBusyProductId(productId);
+    setError(null);
+    try {
+      const updated = await client.setCartItem(productId, quantity, newClientId());
+      setCart(updated);
+      onCartChanged();
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusyProductId(null);
+    }
+  };
+
+  const handleRemove = async (productId: string) => {
+    if (busyProductId) return;
+    setBusyProductId(productId);
+    setError(null);
+    try {
+      const updated = await client.removeCartItem(productId, newClientId());
+      setCart(updated);
+      onCartChanged();
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusyProductId(null);
+    }
+  };
+
+  const handleAcceptPriceChanges = async () => {
+    if (acceptingPrices) return;
+    setAcceptingPrices(true);
+    setError(null);
+    try {
+      const updated = await client.acceptCartPriceChanges(newClientId());
+      setCart(updated);
+      onCartChanged();
+    } catch (err) {
+      setError(err);
+    } finally {
+      setAcceptingPrices(false);
+    }
+  };
+
+  return (
+    <section aria-labelledby="cart-heading">
+      <h2 id="cart-heading">Shopping Cart</h2>
+
+      <ErrorBanner error={error} onRetry={loadCart} />
+
+      {loading ? <p role="status">Loading cart...</p> : null}
+
+      {!loading && cart ? (
+        cart.items.length === 0 ? (
+          <p>Your cart is empty.</p>
+        ) : (
+          <>
+            {cart.hasPriceChanges ? (
+              <div role="alert" className="alert alert-warning">
+                <div>
+                  <strong>Price changed:</strong> One or more items in your cart have updated prices. You must accept the new total before checkout.
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleAcceptPriceChanges}
+                  disabled={acceptingPrices}
+                >
+                  {acceptingPrices ? 'Accepting...' : 'Accept new total'}
+                </button>
+              </div>
+            ) : null}
+
+            {cart.hasStockIssues ? (
+              <div role="alert" className="alert alert-error">
+                Some items exceed available stock. Adjust quantities or remove unavailable items before checkout.
+              </div>
+            ) : null}
+
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>Unit price</th>
+                  <th>Quantity</th>
+                  <th>Line total</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cart.items.map((item) => (
+                  <tr key={item.productId}>
+                    <td>
+                      <strong>{item.productName}</strong>
+                      {item.priceChanged ? (
+                        <div className="warning-text">
+                          Price updated from {formatInr(item.unitPriceAtAdd)} to {formatInr(item.currentUnitPrice)}
+                        </div>
+                      ) : null}
+                      {item.insufficientStock ? (
+                        <div className="error-text">Only {item.availableStock} left in stock</div>
+                      ) : null}
+                    </td>
+                    <td>{formatInr(item.currentUnitPrice)}</td>
+                    <td>
+                      <label htmlFor={`qty-${item.productId}`} className="sr-only">
+                        Quantity for {item.productName}
+                      </label>
+                      <input
+                        id={`qty-${item.productId}`}
+                        type="number"
+                        min={1}
+                        max={10}
+                        value={item.quantity}
+                        disabled={busyProductId === item.productId}
+                        onChange={(e) => handleQuantityChange(item.productId, Number(e.target.value))}
+                      />
+                    </td>
+                    <td>{formatInr(item.lineTotalInr)}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        disabled={busyProductId === item.productId}
+                        onClick={() => handleRemove(item.productId)}
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            <div className="totals-box">
+              <p>Subtotal: {formatInr(cart.subtotalInr)}</p>
+              <p>Shipping: {cart.shippingInr === 0 ? 'Free' : formatInr(cart.shippingInr)}</p>
+              <p className="total">Total: {formatInr(cart.totalInr)}</p>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!cart.canCheckout}
+                onClick={onProceedToCheckout}
+              >
+                Proceed to checkout
+              </button>
+            </div>
+          </>
+        )
+      ) : null}
+    </section>
+  );
+}
