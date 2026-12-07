@@ -13,7 +13,7 @@ interface ProductDetailPageProps {
 
 export function ProductDetailPage({ client, productId, onBack, onCartUpdated }: ProductDetailPageProps) {
   const [product, setProduct] = useState<ProductDto | null>(null);
-  const [quantity, setQuantity] = useState(1);
+  const [quantityInput, setQuantityInput] = useState('1');
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -42,8 +42,10 @@ export function ProductDetailPage({ client, productId, onBack, onCartUpdated }: 
     e.preventDefault();
     if (submitting || !product) return;
 
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
-      setValidationError('Quantity must be between 1 and 10 per line.');
+    const trimmed = quantityInput.trim();
+    const parsedQuantity = Number(trimmed);
+    if (trimmed === '' || !Number.isInteger(parsedQuantity) || parsedQuantity < 1 || parsedQuantity > 10) {
+      setValidationError('Quantity must be an integer between 1 and 10 per line.');
       return;
     }
 
@@ -53,8 +55,8 @@ export function ProductDetailPage({ client, productId, onBack, onCartUpdated }: 
     setSubmitting(true);
 
     try {
-      await client.setCartItem(product.id, quantity, pendingRequestId);
-      setStatusMessage(`Added ${quantity} × ${product.name} to cart.`);
+      await client.setCartItem(product.id, parsedQuantity, pendingRequestId);
+      setStatusMessage(`Added ${parsedQuantity} × ${product.name} to cart.`);
       setPendingRequestId(newClientId());
       onCartUpdated();
     } catch (err) {
@@ -93,12 +95,18 @@ export function ProductDetailPage({ client, productId, onBack, onCartUpdated }: 
               <input
                 id="detail-qty"
                 type="number"
+                inputMode="numeric"
                 min={1}
                 max={10}
-                value={quantity}
+                step={1}
+                value={quantityInput}
                 onChange={(e) => {
-                  setQuantity(Number(e.target.value));
-                  setPendingRequestId(newClientId());
+                  const next = e.target.value;
+                  if (next === '' || /^\d+$/.test(next)) {
+                    setQuantityInput(next);
+                    setValidationError(null);
+                    setPendingRequestId(newClientId());
+                  }
                 }}
               />
             </div>

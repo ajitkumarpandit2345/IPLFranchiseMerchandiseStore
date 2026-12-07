@@ -157,4 +157,31 @@ describe('Frontend flows, validation, concurrency/retry safety, and accessibilit
     expect(checkoutSpy).toHaveBeenCalledTimes(2);
     expect(checkoutSpy.mock.calls[0][0]).toBe(checkoutSpy.mock.calls[1][0]);
   });
+
+  it('allows clearing quantity input with Backspace without snapping to 0 and accepts 1 to 10', async () => {
+    const client = new IplStoreApiClient('', 'asha');
+    vi.spyOn(client, 'getProduct').mockResolvedValue(makeProduct());
+    const setCartSpy = vi.spyOn(client, 'setCartItem').mockResolvedValue(makeCart());
+
+    render(
+      <ProductDetailPage
+        client={client}
+        productId="mi-jersey"
+        onBack={() => {}}
+        onCartUpdated={() => {}}
+      />
+    );
+
+    await screen.findByText('MI Jersey');
+    const qtyInput = screen.getByLabelText(/Quantity/i) as HTMLInputElement;
+
+    await userEvent.clear(qtyInput);
+    expect(qtyInput.value).toBe('');
+
+    await userEvent.type(qtyInput, '10');
+    expect(qtyInput.value).toBe('10');
+
+    await userEvent.click(screen.getByRole('button', { name: /Add to cart/i }));
+    await waitFor(() => expect(setCartSpy).toHaveBeenCalledWith('mi-jersey', 10, expect.any(String)));
+  });
 });

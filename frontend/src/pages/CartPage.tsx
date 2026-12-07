@@ -14,6 +14,7 @@ export function CartPage({ client, onProceedToCheckout, onCartChanged }: CartPag
   const [cart, setCart] = useState<CartDto | null>(null);
   const [loading, setLoading] = useState(false);
   const [busyProductId, setBusyProductId] = useState<string | null>(null);
+  const [draftQuantities, setDraftQuantities] = useState<Record<string, string>>({});
   const [acceptingPrices, setAcceptingPrices] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -23,6 +24,7 @@ export function CartPage({ client, onProceedToCheckout, onCartChanged }: CartPag
     try {
       const result = await client.getCart();
       setCart(result);
+      setDraftQuantities(Object.fromEntries(result.items.map((i) => [i.productId, String(i.quantity)])));
     } catch (err) {
       setError(err);
     } finally {
@@ -41,6 +43,7 @@ export function CartPage({ client, onProceedToCheckout, onCartChanged }: CartPag
     try {
       const updated = await client.setCartItem(productId, quantity, newClientId());
       setCart(updated);
+      setDraftQuantities(Object.fromEntries(updated.items.map((i) => [i.productId, String(i.quantity)])));
       onCartChanged();
     } catch (err) {
       setError(err);
@@ -146,11 +149,34 @@ export function CartPage({ client, onProceedToCheckout, onCartChanged }: CartPag
                       <input
                         id={`qty-${item.productId}`}
                         type="number"
+                        inputMode="numeric"
                         min={1}
                         max={10}
-                        value={item.quantity}
+                        step={1}
+                        value={draftQuantities[item.productId] ?? String(item.quantity)}
                         disabled={busyProductId === item.productId}
-                        onChange={(e) => handleQuantityChange(item.productId, Number(e.target.value))}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          if (next === '' || /^\d+$/.test(next)) {
+                            setDraftQuantities((prev) => ({ ...prev, [item.productId]: next }));
+                          }
+                        }}
+                        onBlur={() => {
+                          const raw = (draftQuantities[item.productId] ?? '').trim();
+                          const parsed = Number(raw);
+                          if (raw === '') {
+                            setDraftQuantities((prev) => ({ ...prev, [item.productId]: String(item.quantity) }));
+                            return;
+                          }
+                          if (parsed !== item.quantity) {
+                            void handleQuantityChange(item.productId, parsed);
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.currentTarget.blur();
+                          }
+                        }}
                       />
                     </td>
                     <td>{formatInr(item.lineTotalInr)}</td>
