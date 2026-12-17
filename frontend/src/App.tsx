@@ -9,6 +9,7 @@ import { OrderHistoryPage } from './pages/OrderHistoryPage';
 import { AuthPage } from './pages/AuthPage';
 import { FranchisePortalPage } from './pages/FranchisePortalPage';
 import { SuperAdminPage } from './pages/SuperAdminPage';
+import { ProfilePage } from './pages/ProfilePage';
 
 type View =
   | { name: 'catalogue' }
@@ -16,6 +17,7 @@ type View =
   | { name: 'cart' }
   | { name: 'checkout' }
   | { name: 'orders' }
+  | { name: 'profile' }
   | { name: 'auth' }
   | { name: 'franchise' }
   | { name: 'superadmin' };
@@ -26,6 +28,7 @@ interface AppProps {
 
 export function App({ client = apiClient }: AppProps) {
   const [view, setView] = useState<View>({ name: 'catalogue' });
+  const [searchQuery, setSearchQuery] = useState('');
   const [currentUser, setCurrentUser] = useState<UserDto | null>(() => client.getCurrentUser());
   const [cartCount, setCartCount] = useState<number>(0);
 
@@ -63,73 +66,113 @@ export function App({ client = apiClient }: AppProps) {
   return (
     <div className="app-shell">
       <header className="app-header">
-        <div className="brand">
-          <h1>IPL Franchise Merchandise Store</h1>
-        </div>
+        <div className="header-inner">
+          <div className="brand">
+            <h1>IPL Frenz Store</h1>
+            <span className="brand-sub">Official Franchise Merchandise</span>
+          </div>
 
-        <nav aria-label="Primary navigation" className="nav-links">
-          <button
-            type="button"
-            className={view.name === 'catalogue' || view.name === 'detail' ? 'nav-btn active' : 'nav-btn'}
-            onClick={() => setView({ name: 'catalogue' })}
+          <form
+            className="header-search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setView({ name: 'catalogue' });
+            }}
           >
-            Catalogue
-          </button>
-          <button
-            type="button"
-            className={view.name === 'cart' ? 'nav-btn active' : 'nav-btn'}
-            onClick={() => setView({ name: 'cart' })}
-          >
-            Cart ({cartCount})
-          </button>
-          {currentUser ? (
-            <button
-              type="button"
-              className={view.name === 'orders' ? 'nav-btn active' : 'nav-btn'}
-              onClick={() => setView({ name: 'orders' })}
-            >
-              Orders
-            </button>
-          ) : null}
-          {currentUser && (currentUser.role === 'FranchiseAdmin' || currentUser.role === 'SuperAdmin') ? (
-            <button
-              type="button"
-              className={view.name === 'franchise' ? 'nav-btn active' : 'nav-btn'}
-              onClick={() => setView({ name: 'franchise' })}
-            >
-              Franchise Portal
-            </button>
-          ) : null}
-          {currentUser?.role === 'SuperAdmin' ? (
-            <button
-              type="button"
-              className={view.name === 'superadmin' ? 'nav-btn active' : 'nav-btn'}
-              onClick={() => setView({ name: 'superadmin' })}
-            >
-              Super Admin
-            </button>
-          ) : null}
-        </nav>
+            <label htmlFor="header-search-input" className="sr-only">
+              Search merchandise
+            </label>
+            <input
+              id="header-search-input"
+              type="search"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                if (view.name !== 'catalogue') setView({ name: 'catalogue' });
+              }}
+              placeholder="Search for IPL jerseys, caps, flags, signed photos..."
+            />
+            <button type="submit">Search</button>
+          </form>
 
-        <div className="user-switcher">
-          {currentUser ? (
-            <>
-              <span className="badge">
-                {currentUser.fullName} ({currentUser.role})
-              </span>
-              <button type="button" className="btn btn-secondary" onClick={handleLogout}>
-                Logout
+          <nav aria-label="Primary navigation" className="nav-links">
+            <button
+              type="button"
+              className={view.name === 'catalogue' || view.name === 'detail' ? 'nav-btn active' : 'nav-btn'}
+              onClick={() => setView({ name: 'catalogue' })}
+            >
+              Catalogue
+            </button>
+            <button
+              type="button"
+              className={view.name === 'cart' ? 'nav-btn active' : 'nav-btn'}
+              onClick={() => setView({ name: 'cart' })}
+            >
+              Cart ({cartCount})
+            </button>
+            {currentUser ? (
+              <>
+                <button
+                  type="button"
+                  className={view.name === 'orders' ? 'nav-btn active' : 'nav-btn'}
+                  onClick={() => setView({ name: 'orders' })}
+                >
+                  Orders
+                </button>
+                <button
+                  type="button"
+                  className={view.name === 'profile' ? 'nav-btn active' : 'nav-btn'}
+                  onClick={() => setView({ name: 'profile' })}
+                >
+                  Profile
+                </button>
+              </>
+            ) : null}
+            {currentUser && (currentUser.role === 'FranchiseAdmin' || currentUser.role === 'SuperAdmin') ? (
+              <button
+                type="button"
+                className={view.name === 'franchise' ? 'nav-btn active' : 'nav-btn'}
+                onClick={() => setView({ name: 'franchise' })}
+              >
+                Franchise Portal
               </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className={view.name === 'auth' ? 'nav-btn active' : 'btn btn-primary'}
-              onClick={() => setView({ name: 'auth' })}
-            >
-              Login / Sign Up
-            </button>
-          )}
+            ) : null}
+            {currentUser?.role === 'SuperAdmin' ? (
+              <button
+                type="button"
+                className={view.name === 'superadmin' ? 'nav-btn active' : 'nav-btn'}
+                onClick={() => setView({ name: 'superadmin' })}
+              >
+                Super Admin
+              </button>
+            ) : null}
+          </nav>
+
+          <div className="user-switcher">
+            {currentUser ? (
+              <>
+                <button
+                  type="button"
+                  className="nav-btn"
+                  onClick={() => setView({ name: 'profile' })}
+                  title="View Profile"
+                >
+                  {currentUser.fullName}
+                </button>
+                <button type="button" className="btn btn-gold" onClick={handleLogout}>
+                  Logout
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-gold"
+                onClick={() => setView({ name: 'auth' })}
+              >
+                Login / Sign Up
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
@@ -137,6 +180,8 @@ export function App({ client = apiClient }: AppProps) {
         {view.name === 'catalogue' ? (
           <ProductListPage
             client={client}
+            searchQuery={searchQuery}
+            onSearchQueryChange={setSearchQuery}
             onSelectProduct={(productId) => setView({ name: 'detail', productId })}
           />
         ) : null}
@@ -146,6 +191,7 @@ export function App({ client = apiClient }: AppProps) {
             client={client}
             productId={view.productId}
             onBack={() => setView({ name: 'catalogue' })}
+            onGoToCart={() => setView({ name: 'cart' })}
             onCartUpdated={() => void refreshCartCount()}
           />
         ) : null}
@@ -166,14 +212,31 @@ export function App({ client = apiClient }: AppProps) {
               setCurrentUser(u);
               void refreshCartCount();
             }}
+            onSelectProduct={(productId) => setView({ name: 'detail', productId })}
             onBackToCart={() => setView({ name: 'cart' })}
           />
         ) : null}
 
-        {view.name === 'orders' ? <OrderHistoryPage client={client} /> : null}
+        {view.name === 'orders' ? (
+          <OrderHistoryPage
+            client={client}
+            onSelectProduct={(productId) => setView({ name: 'detail', productId })}
+          />
+        ) : null}
+        {view.name === 'profile' ? <ProfilePage client={client} /> : null}
         {view.name === 'auth' ? <AuthPage client={client} onAuthenticated={handleAuthenticated} /> : null}
-        {view.name === 'franchise' ? <FranchisePortalPage client={client} /> : null}
-        {view.name === 'superadmin' ? <SuperAdminPage client={client} /> : null}
+        {view.name === 'franchise' ? (
+          <FranchisePortalPage
+            client={client}
+            onSelectProduct={(productId) => setView({ name: 'detail', productId })}
+          />
+        ) : null}
+        {view.name === 'superadmin' ? (
+          <SuperAdminPage
+            client={client}
+            onSelectProduct={(productId) => setView({ name: 'detail', productId })}
+          />
+        ) : null}
       </main>
     </div>
   );

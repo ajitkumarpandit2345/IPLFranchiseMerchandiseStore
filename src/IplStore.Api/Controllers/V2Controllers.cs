@@ -63,6 +63,12 @@ public sealed class V2AddressesController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, created);
     }
 
+    [HttpPut("{addressId}")]
+    public async Task<ActionResult<DeliveryAddressDto>> Update(string addressId, [FromBody] AddAddressRequest request, CancellationToken ct)
+    {
+        return Ok(await _addresses.UpdateAsync(HttpContext.GetAuthenticatedUserId(), addressId, request, ct));
+    }
+
     [HttpDelete("{addressId}")]
     public async Task<IActionResult> Delete(string addressId, CancellationToken ct)
     {
@@ -194,14 +200,14 @@ public sealed class V2CheckoutController : ControllerBase
     }
 
     [HttpGet("orders")]
-    public async Task<ActionResult<PagedResult<OrderDto>>> GetOrders(
+    public async Task<ActionResult<PagedResult<V2OrderDto>>> GetOrders(
         [FromQuery] DateTimeOffset? from,
         [FromQuery] DateTimeOffset? to,
         [FromQuery] int pageSize = 10,
         [FromQuery] string? continuationToken = null,
         CancellationToken ct = default)
     {
-        return Ok(await _orders.GetHistoryAsync(
+        return Ok(await _orders.GetV2HistoryAsync(
             HttpContext.GetAuthenticatedUserId(),
             new OrderHistoryQuery(from, to, pageSize, continuationToken),
             ct));

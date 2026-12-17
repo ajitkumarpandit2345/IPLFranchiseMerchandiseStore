@@ -70,7 +70,8 @@ public sealed record OrderLineDto(
     string ProductName,
     decimal UnitPriceInr,
     int Quantity,
-    decimal LineTotalInr);
+    decimal LineTotalInr,
+    string? TenantId = null);
 
 public sealed record OrderDto(
     string OrderId,

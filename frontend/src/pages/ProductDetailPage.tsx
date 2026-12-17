@@ -8,12 +8,20 @@ interface ProductDetailPageProps {
   client: IplStoreApiClient;
   productId: string;
   onBack: () => void;
+  onGoToCart: () => void;
   onCartUpdated: () => void;
 }
 
-export function ProductDetailPage({ client, productId, onBack, onCartUpdated }: ProductDetailPageProps) {
+export function ProductDetailPage({
+  client,
+  productId,
+  onBack,
+  onGoToCart,
+  onCartUpdated,
+}: ProductDetailPageProps) {
   const [product, setProduct] = useState<ProductDto | null>(null);
   const [quantityInput, setQuantityInput] = useState('1');
+  const [inCart, setInCart] = useState(false);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -27,6 +35,12 @@ export function ProductDetailPage({ client, productId, onBack, onCartUpdated }: 
     try {
       const p = await client.getProduct(productId);
       setProduct(p);
+      try {
+        const cart = await client.getCart();
+        setInCart(cart.items.some((item) => item.productId === productId));
+      } catch {
+        // Ignore cart lookup failure
+      }
     } catch (err) {
       setError(err);
     } finally {
@@ -56,6 +70,7 @@ export function ProductDetailPage({ client, productId, onBack, onCartUpdated }: 
 
     try {
       await client.setCartItem(product.id, parsedQuantity, pendingRequestId);
+      setInCart(true);
       setStatusMessage(`Added ${parsedQuantity} × ${product.name} to cart.`);
       setPendingRequestId(newClientId());
       onCartUpdated();
@@ -68,7 +83,7 @@ export function ProductDetailPage({ client, productId, onBack, onCartUpdated }: 
 
   return (
     <section aria-labelledby="product-detail-heading">
-      <button type="button" className="btn btn-secondary" onClick={onBack}>
+      <button type="button" className="btn btn-secondary" onClick={onBack} style={{ marginBottom: '1rem' }}>
         ← Back to catalogue
       </button>
 
@@ -78,7 +93,10 @@ export function ProductDetailPage({ client, productId, onBack, onCartUpdated }: 
 
       {!loading && product ? (
         <article className="detail-card">
-          <p className="badge">{product.franchise}</p>
+          <div className="card-header">
+            <span className="badge">{product.franchise}</span>
+            {product.isLimitedEdition ? <span className="badge badge-limited">Limited Edition</span> : null}
+          </div>
           <h2 id="product-detail-heading">{product.name}</h2>
           <p>{product.description}</p>
           <p className="price">{formatInr(product.priceInr)}</p>
@@ -118,6 +136,12 @@ export function ProductDetailPage({ client, productId, onBack, onCartUpdated }: 
             >
               {submitting ? 'Adding...' : product.stockQuantity === 0 ? 'Out of stock' : 'Add to cart'}
             </button>
+
+            {inCart ? (
+              <button type="button" className="btn btn-accent" onClick={onGoToCart}>
+                Go To Kart
+              </button>
+            ) : null}
           </form>
 
           {validationError ? (

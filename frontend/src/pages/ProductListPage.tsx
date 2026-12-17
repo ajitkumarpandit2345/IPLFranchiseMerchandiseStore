@@ -6,6 +6,8 @@ import { ErrorBanner } from '../components/ErrorBanner';
 
 interface ProductListPageProps {
   client: IplStoreApiClient;
+  searchQuery?: string;
+  onSearchQueryChange?: (q: string) => void;
   onSelectProduct: (productId: string) => void;
 }
 
@@ -20,8 +22,15 @@ const FRANCHISES = [
 
 const PRODUCT_TYPES: ProductType[] = ['Jersey', 'Cap', 'Flag', 'SignedPhotograph', 'Other'];
 
-export function ProductListPage({ client, onSelectProduct }: ProductListPageProps) {
-  const [q, setQ] = useState('');
+export function ProductListPage({
+  client,
+  searchQuery,
+  onSearchQueryChange,
+  onSelectProduct,
+}: ProductListPageProps) {
+  const [localQ, setLocalQ] = useState(searchQuery ?? '');
+  const q = searchQuery !== undefined ? searchQuery : localQ;
+
   const [type, setType] = useState<ProductType | ''>('');
   const [franchise, setFranchise] = useState('');
   const [pageSize, setPageSize] = useState(4);
@@ -33,6 +42,11 @@ export function ProductListPage({ client, onSelectProduct }: ProductListPageProp
   const [error, setError] = useState<unknown>(null);
 
   const currentToken = tokenStack[currentPageIndex] ?? null;
+
+  useEffect(() => {
+    setTokenStack([null]);
+    setCurrentPageIndex(0);
+  }, [q]);
 
   const loadProducts = useCallback(async () => {
     setLoading(true);
@@ -57,10 +71,15 @@ export function ProductListPage({ client, onSelectProduct }: ProductListPageProp
     void loadProducts();
   }, [loadProducts]);
 
-  const handleFilterSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const resetPaging = () => {
     setTokenStack([null]);
     setCurrentPageIndex(0);
+  };
+
+  const handleSearchChange = (next: string) => {
+    if (onSearchQueryChange) onSearchQueryChange(next);
+    else setLocalQ(next);
+    resetPaging();
   };
 
   const handleNextPage = () => {
@@ -77,138 +96,188 @@ export function ProductListPage({ client, onSelectProduct }: ProductListPageProp
 
   return (
     <section aria-labelledby="catalogue-heading">
-      <h2 id="catalogue-heading">Merchandise Catalogue</h2>
-
-      <form onSubmit={handleFilterSubmit} className="filter-bar" aria-label="Search and filter products">
-        <div className="field">
-          <label htmlFor="search-q">Search by name</label>
-          <input
-            id="search-q"
-            type="search"
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
-              setTokenStack([null]);
-              setCurrentPageIndex(0);
-            }}
-            placeholder="e.g. Jersey, Cap..."
-          />
-        </div>
-
-        <div className="field">
-          <label htmlFor="filter-type">Type</label>
-          <select
-            id="filter-type"
-            value={type}
-            onChange={(e) => {
-              setType(e.target.value as ProductType | '');
-              setTokenStack([null]);
-              setCurrentPageIndex(0);
+      <div className="quick-strip" aria-label="Quick category and franchise filters">
+        <span className="muted">Quick Filters:</span>
+        <button
+          type="button"
+          className={!type && !franchise ? 'chip active' : 'chip'}
+          onClick={() => {
+            setType('');
+            setFranchise('');
+            resetPaging();
+          }}
+        >
+          All Merch
+        </button>
+        {PRODUCT_TYPES.slice(0, 4).map((t) => (
+          <button
+            key={t}
+            type="button"
+            className={type === t ? 'chip active' : 'chip'}
+            onClick={() => {
+              setType(type === t ? '' : t);
+              resetPaging();
             }}
           >
-            <option value="">All types</option>
-            {PRODUCT_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="field">
-          <label htmlFor="filter-franchise">Franchise</label>
-          <select
-            id="filter-franchise"
-            value={franchise}
-            onChange={(e) => {
-              setFranchise(e.target.value);
-              setTokenStack([null]);
-              setCurrentPageIndex(0);
+            {t}
+          </button>
+        ))}
+        {FRANCHISES.slice(0, 4).map((f) => (
+          <button
+            key={f}
+            type="button"
+            className={franchise === f ? 'chip active' : 'chip'}
+            onClick={() => {
+              setFranchise(franchise === f ? '' : f);
+              resetPaging();
             }}
           >
-            <option value="">All franchises</option>
-            {FRANCHISES.map((f) => (
-              <option key={f} value={f}>
-                {f}
-              </option>
-            ))}
-          </select>
-        </div>
+            {f}
+          </button>
+        ))}
+      </div>
 
-        <div className="field">
-          <label htmlFor="page-size">Page size</label>
-          <select
-            id="page-size"
-            value={pageSize}
-            onChange={(e) => {
-              setPageSize(Number(e.target.value));
-              setTokenStack([null]);
-              setCurrentPageIndex(0);
-            }}
-          >
-            <option value={2}>2</option>
-            <option value={4}>4</option>
-            <option value={10}>10</option>
-          </select>
-        </div>
-      </form>
-
-      <ErrorBanner error={error} onRetry={loadProducts} />
-
-      {loading ? (
-        <p role="status" aria-live="polite">
-          Loading products...
-        </p>
-      ) : null}
-
-      {!loading && data ? (
-        <>
-          <p className="meta" aria-live="polite">
-            Showing {data.items.length} item(s)
-            {data.totalCount !== null ? ` of ${data.totalCount} total` : ''} · Sorted by price: low to high
-          </p>
-
-          {data.items.length === 0 ? (
-            <p>No products matched your filters.</p>
-          ) : (
-            <div className="product-grid">
-              {data.items.map((product) => (
-                <article key={product.id} className="card">
-                  <div className="card-header">
-                    <span className="badge">{product.franchise}</span>
-                    {product.isLimitedEdition ? <span className="badge badge-limited">Limited Edition</span> : null}
-                  </div>
-                  <h3>{product.name}</h3>
-                  <p className="muted">{product.type}</p>
-                  <p className="price">{formatInr(product.priceInr)}</p>
-                  <p className={`stock stock-${product.stockStatus.toLowerCase()}`}>
-                    {product.stockStatus === 'OutOfStock'
-                      ? 'Out of stock'
-                      : `${product.stockStatus} (${product.stockQuantity} available)`}
-                  </p>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => onSelectProduct(product.id)}
-                  >
-                    View details
-                  </button>
-                </article>
-              ))}
-            </div>
-          )}
-
-          <div className="pagination">
-            <button type="button" className="btn btn-secondary" onClick={handlePrevPage} disabled={currentPageIndex === 0}>
-              Previous page
-            </button>
-            <span>Page {currentPageIndex + 1}</span>
-            <button type="button" className="btn btn-secondary" onClick={handleNextPage} disabled={!data.nextPageToken}>
-              Next page
-            </button>
+      <div className="catalogue-layout">
+        <aside className="sidebar-filters" aria-label="Search and filter products">
+          <h3>Filters</h3>
+          <div className="field">
+            <label htmlFor="search-q">Search by name</label>
+            <input
+              id="search-q"
+              type="search"
+              value={q}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              placeholder="e.g. Jersey, Cap..."
+            />
           </div>
-        </>
-      ) : null}
+
+          <div className="field">
+            <label htmlFor="filter-type">Type</label>
+            <select
+              id="filter-type"
+              value={type}
+              onChange={(e) => {
+                setType(e.target.value as ProductType | '');
+                resetPaging();
+              }}
+            >
+              <option value="">All types</option>
+              {PRODUCT_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="field">
+            <label htmlFor="filter-franchise">Franchise</label>
+            <select
+              id="filter-franchise"
+              value={franchise}
+              onChange={(e) => {
+                setFranchise(e.target.value);
+                resetPaging();
+              }}
+            >
+              <option value="">All franchises</option>
+              {FRANCHISES.map((f) => (
+                <option key={f} value={f}>
+                  {f}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="field">
+            <label htmlFor="page-size">Page size</label>
+            <select
+              id="page-size"
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                resetPaging();
+              }}
+            >
+              <option value={2}>2</option>
+              <option value={4}>4</option>
+              <option value={10}>10</option>
+            </select>
+          </div>
+        </aside>
+
+        <div>
+          <div className="card-header">
+            <h2 id="catalogue-heading" style={{ margin: 0 }}>
+              Official IPL Merchandise
+            </h2>
+            {!loading && data ? (
+              <span className="muted" aria-live="polite">
+                Showing {data.items.length} of {data.totalCount ?? data.items.length} · Price: Low to High
+              </span>
+            ) : null}
+          </div>
+
+          <ErrorBanner error={error} onRetry={loadProducts} />
+
+          {loading ? (
+            <p role="status" aria-live="polite">
+              Loading products...
+            </p>
+          ) : null}
+
+          {!loading && data ? (
+            <>
+              {data.items.length === 0 ? (
+                <div className="card">
+                  <p>No products matched your filters.</p>
+                </div>
+              ) : (
+                <div className="product-grid">
+                  {data.items.map((product) => (
+                    <article key={product.id} className="card product-card">
+                      <div className="card-header">
+                        <span className="badge">{product.franchise}</span>
+                        {product.isLimitedEdition ? <span className="badge badge-limited">Limited Edition</span> : null}
+                      </div>
+                      <h3 style={{ margin: '0.4rem 0' }}>{product.name}</h3>
+                      <p className="muted" style={{ margin: '0 0 0.5rem' }}>
+                        {product.type}
+                      </p>
+                      <p className="price" style={{ margin: '0.25rem 0' }}>
+                        {formatInr(product.priceInr)}
+                      </p>
+                      <p className="muted" style={{ margin: '0 0 0.75rem' }}>
+                        {product.stockStatus === 'OutOfStock'
+                          ? 'Out of stock'
+                          : `${product.stockStatus} (${product.stockQuantity} left)`}
+                      </p>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        style={{ width: '100%' }}
+                        onClick={() => onSelectProduct(product.id)}
+                      >
+                        View Details
+                      </button>
+                    </article>
+                  ))}
+                </div>
+              )}
+
+              <div className="pagination">
+                <button type="button" className="btn btn-secondary" onClick={handlePrevPage} disabled={currentPageIndex === 0}>
+                  Previous page
+                </button>
+                <span>Page {currentPageIndex + 1}</span>
+                <button type="button" className="btn btn-secondary" onClick={handleNextPage} disabled={!data.nextPageToken}>
+                  Next page
+                </button>
+              </div>
+            </>
+          ) : null}
+        </div>
+      </div>
     </section>
   );
 }

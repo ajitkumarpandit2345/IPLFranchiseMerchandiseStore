@@ -32,6 +32,24 @@ public sealed class OrderService
             result.PageSize);
     }
 
+    public async Task<PagedResult<V2OrderDto>> GetV2HistoryAsync(string userId, OrderHistoryQuery query, CancellationToken ct)
+    {
+        if (query.FromUtc.HasValue && query.ToUtc.HasValue && query.FromUtc > query.ToUtc)
+        {
+            throw new DomainValidationException("dateRange", "'from' date cannot be later than 'to' date.");
+        }
+
+        var pageSize = Math.Clamp(query.PageSize <= 0 ? DefaultPageSize : query.PageSize, 1, MaxPageSize);
+        var normalized = query with { PageSize = pageSize };
+        var result = await _orders.ListByUserAsync(userId, normalized, ct);
+
+        return new PagedResult<V2OrderDto>(
+            result.Items.Select(o => V2CheckoutService.ToV2OrderDto(o)).ToList(),
+            result.NextPageToken,
+            result.TotalCount,
+            result.PageSize);
+    }
+
     public async Task<OrderDto> GetByIdAsync(string userId, string orderId, CancellationToken ct)
     {
         var order = await _orders.GetByOrderIdAsync(userId, orderId, ct)

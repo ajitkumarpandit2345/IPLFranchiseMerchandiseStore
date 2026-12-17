@@ -346,7 +346,7 @@ public sealed class V2CheckoutService
             o.OrderId,
             o.UserId,
             o.TenantIds,
-            lines.Select(l => new OrderLineDto(l.ProductId, l.ProductName, l.UnitPriceInr, l.Quantity, l.LineTotalInr)).ToList(),
+            lines.Select(l => new OrderLineDto(l.ProductId, l.ProductName, l.UnitPriceInr, l.Quantity, l.LineTotalInr, l.TenantId)).ToList(),
             o.ShippingAddress is null ? null : AddressService.ToDto(o.ShippingAddress),
             o.Payment,
             o.SubtotalInr,

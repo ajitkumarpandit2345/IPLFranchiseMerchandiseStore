@@ -57,6 +57,7 @@ export interface OrderLineDto {
   unitPriceInr: number;
   quantity: number;
   lineTotalInr: number;
+  tenantId?: string | null;
 }
 
 export interface DeliveryAddressDto {

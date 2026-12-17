@@ -52,6 +52,38 @@ public sealed class AddressService
         return ToDto(address);
     }
 
+    public async Task<DeliveryAddressDto> UpdateAsync(string userId, string addressId, AddAddressRequest request, CancellationToken ct)
+    {
+        var user = await _users.GetByIdAsync(userId, ct)
+            ?? throw new ResourceNotFoundException("User", userId);
+
+        var existing = user.Addresses.FirstOrDefault(a => a.Id == addressId)
+            ?? throw new ResourceNotFoundException("DeliveryAddress", addressId);
+
+        existing.Label = string.IsNullOrWhiteSpace(request.Label) ? (request.IsLiveLocation ? "Live Location" : "Home") : request.Label.Trim();
+        existing.RecipientName = request.RecipientName.Trim();
+        existing.Phone = request.Phone.Trim();
+        existing.Line1 = request.Line1.Trim();
+        existing.City = request.City.Trim();
+        existing.State = request.State.Trim();
+        existing.PostalCode = request.PostalCode.Trim();
+        existing.Country = string.IsNullOrWhiteSpace(request.Country) ? "India" : request.Country.Trim();
+        existing.Latitude = request.Latitude;
+        existing.Longitude = request.Longitude;
+        existing.IsLiveLocation = request.IsLiveLocation;
+
+        existing.Validate();
+
+        if (request.IsDefault)
+        {
+            foreach (var addr in user.Addresses) addr.IsDefault = false;
+            existing.IsDefault = true;
+        }
+
+        await _users.UpdateAsync(user, ct);
+        return ToDto(existing);
+    }
+
     public async Task DeleteAsync(string userId, string addressId, CancellationToken ct)
     {
         var user = await _users.GetByIdAsync(userId, ct)

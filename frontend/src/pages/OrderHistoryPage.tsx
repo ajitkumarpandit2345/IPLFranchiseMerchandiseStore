@@ -6,9 +6,10 @@ import { ErrorBanner } from '../components/ErrorBanner';
 
 interface OrderHistoryPageProps {
   client: IplStoreApiClient;
+  onSelectProduct: (productId: string) => void;
 }
 
-export function OrderHistoryPage({ client }: OrderHistoryPageProps) {
+export function OrderHistoryPage({ client, onSelectProduct }: OrderHistoryPageProps) {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [tokenStack, setTokenStack] = useState<(string | null)[]>([null]);
@@ -90,25 +91,75 @@ export function OrderHistoryPage({ client }: OrderHistoryPageProps) {
 
       {!loading && data ? (
         data.items.length === 0 ? (
-          <p>No orders found.</p>
+          <div className="card">
+            <p>No orders found.</p>
+          </div>
         ) : (
           <>
             <div className="order-list">
               {data.items.map((order) => (
                 <article key={order.orderId} className="card">
                   <div className="card-header">
-                    <strong>Order #{order.orderId.slice(0, 8)}</strong>
-                    <span>{formatLocalDateTime(order.createdAtUtc)}</span>
+                    <div>
+                      <strong>Order #{order.orderId}</strong>{' '}
+                      <span className="badge badge-success">{order.status}</span>
+                    </div>
+                    <span className="muted">{formatLocalDateTime(order.createdAtUtc)}</span>
                   </div>
-                  <ul>
-                    {order.lines.map((line) => (
-                      <li key={line.productId}>
-                        {line.quantity} × {line.productName} @ {formatInr(line.unitPriceInr)} ={' '}
-                        {formatInr(line.lineTotalInr)}
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="total">Total: {formatInr(order.totalInr)}</p>
+
+                  <table className="data-table" style={{ marginTop: '0.5rem' }}>
+                    <thead>
+                      <tr>
+                        <th>Item</th>
+                        <th>Franchise</th>
+                        <th>Unit Price</th>
+                        <th>Qty</th>
+                        <th>Line Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {order.lines.map((line) => (
+                        <tr key={line.productId}>
+                          <td>
+                            <button
+                              type="button"
+                              className="link-btn"
+                              onClick={() => onSelectProduct(line.productId)}
+                            >
+                              {line.productName}
+                            </button>
+                          </td>
+                          <td>{line.tenantId ? line.tenantId.toUpperCase() : '-'}</td>
+                          <td>{formatInr(line.unitPriceInr)}</td>
+                          <td>{line.quantity}</td>
+                          <td>{formatInr(line.lineTotalInr)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+
+                  <div className="card-header" style={{ marginTop: '0.5rem', marginBottom: 0 }}>
+                    <div className="muted">
+                      {order.shippingAddress ? (
+                        <div>
+                          <strong>Deliver to:</strong> {order.shippingAddress.recipientName}, {order.shippingAddress.line1},{' '}
+                          {order.shippingAddress.city}, {order.shippingAddress.state} - {order.shippingAddress.postalCode}
+                        </div>
+                      ) : null}
+                      {order.payment ? (
+                        <div>
+                          <strong>Payment:</strong> {order.payment.status} ({order.payment.paymentIntentId})
+                        </div>
+                      ) : null}
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div className="muted">
+                        Subtotal: {formatInr(order.subtotalInr)} · Shipping:{' '}
+                        {order.shippingInr === 0 ? 'Free' : formatInr(order.shippingInr)}
+                      </div>
+                      <div className="total">Total: {formatInr(order.totalInr)}</div>
+                    </div>
+                  </div>
                 </article>
               ))}
             </div>

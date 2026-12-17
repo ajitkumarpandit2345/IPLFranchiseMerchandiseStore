@@ -119,6 +119,10 @@ export class IplStoreApiClient {
   }
 
   // --- Auth ---
+  async getMe(): Promise<UserDto> {
+    return this.request<UserDto>('/api/v2/auth/me');
+  }
+
   async signUp(email: string, fullName: string, password: string): Promise<AuthResponse> {
     const auth = await this.request<AuthResponse>('/api/v2/auth/signup', {
       method: 'POST',
@@ -199,6 +203,14 @@ export class IplStoreApiClient {
   async addAddress(address: AddAddressRequest): Promise<DeliveryAddressDto> {
     return this.request<DeliveryAddressDto>('/api/v2/me/addresses', {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(address),
+    });
+  }
+
+  async updateAddress(addressId: string, address: AddAddressRequest): Promise<DeliveryAddressDto> {
+    return this.request<DeliveryAddressDto>(`/api/v2/me/addresses/${encodeURIComponent(addressId)}`, {
+      method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(address),
     });

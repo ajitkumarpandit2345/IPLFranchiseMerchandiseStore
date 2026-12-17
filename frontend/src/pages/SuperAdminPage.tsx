@@ -6,9 +6,10 @@ import { ErrorBanner } from '../components/ErrorBanner';
 
 interface SuperAdminPageProps {
   client: IplStoreApiClient;
+  onSelectProduct: (productId: string) => void;
 }
 
-export function SuperAdminPage({ client }: SuperAdminPageProps) {
+export function SuperAdminPage({ client, onSelectProduct }: SuperAdminPageProps) {
   const [tab, setTab] = useState<'franchises' | 'users' | 'orders' | 'audit'>('franchises');
   const [franchises, setFranchises] = useState<FranchiseDto[]>([]);
   const [users, setUsers] = useState<UserDto[]>([]);
@@ -203,15 +204,70 @@ export function SuperAdminPage({ client }: SuperAdminPageProps) {
 
       {tab === 'orders' ? (
         <div className="order-list">
-          {orders.map((o) => (
-            <article key={o.orderId} className="card">
-              <div className="card-header">
-                <strong>Order #{o.orderId.slice(0, 8)} (User: {o.userId})</strong>
-                <span>{formatLocalDateTime(o.createdAtUtc)}</span>
-              </div>
-              <p className="total">{formatInr(o.totalInr)}</p>
-            </article>
-          ))}
+          {orders.length === 0 ? (
+            <div className="card">
+              <p>No orders placed yet.</p>
+            </div>
+          ) : (
+            orders.map((o) => (
+              <article key={o.orderId} className="card">
+                <div className="card-header">
+                  <div>
+                    <strong>Order #{o.orderId}</strong>{' '}
+                    <span className="badge">Shopper: {o.userId}</span>{' '}
+                    <span className="badge badge-success">{o.status}</span>
+                  </div>
+                  <span className="muted">{formatLocalDateTime(o.createdAtUtc)}</span>
+                </div>
+
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Ordered Item</th>
+                      <th>Franchise</th>
+                      <th>Product ID</th>
+                      <th>Unit Price</th>
+                      <th>Qty</th>
+                      <th>Line Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {o.lines.map((l) => (
+                      <tr key={l.productId}>
+                        <td>
+                          <button type="button" className="link-btn" onClick={() => onSelectProduct(l.productId)}>
+                            {l.productName}
+                          </button>
+                        </td>
+                        <td>{l.tenantId ? l.tenantId.toUpperCase() : '-'}</td>
+                        <td className="muted">{l.productId}</td>
+                        <td>{formatInr(l.unitPriceInr)}</td>
+                        <td>{l.quantity}</td>
+                        <td>{formatInr(l.lineTotalInr)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+
+                <div className="card-header" style={{ marginBottom: 0 }}>
+                  <div className="muted">
+                    {o.shippingAddress ? (
+                      <div>
+                        <strong>Deliver to:</strong> {o.shippingAddress.recipientName} ({o.shippingAddress.phone}),{' '}
+                        {o.shippingAddress.line1}, {o.shippingAddress.city}, {o.shippingAddress.state} - {o.shippingAddress.postalCode}
+                      </div>
+                    ) : null}
+                    {o.payment ? (
+                      <div>
+                        <strong>Payment:</strong> {o.payment.status} ({o.payment.paymentIntentId})
+                      </div>
+                    ) : null}
+                  </div>
+                  <div className="total">Order Total: {formatInr(o.totalInr)}</div>
+                </div>
+              </article>
+            ))
+          )}
         </div>
       ) : null}
 

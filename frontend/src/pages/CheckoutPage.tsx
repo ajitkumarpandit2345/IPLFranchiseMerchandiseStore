@@ -1,36 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { IplStoreApiClient } from '../api/client';
-import type { AddAddressRequest, CartDto, DeliveryAddressDto, OrderDto, UserDto } from '../api/types';
+import type { CartDto, OrderDto, UserDto } from '../api/types';
 import { formatInr, formatLocalDateTime, newClientId } from '../utils/format';
 import { ErrorBanner } from '../components/ErrorBanner';
+import { AddressBook } from '../components/AddressBook';
 import { AuthPage } from './AuthPage';
 
 interface CheckoutPageProps {
   client: IplStoreApiClient;
   onOrderConfirmed: (order: OrderDto) => void;
   onAuthenticated: (user: UserDto) => void;
+  onSelectProduct: (productId: string) => void;
   onBackToCart: () => void;
 }
 
-export function CheckoutPage({ client, onOrderConfirmed, onAuthenticated, onBackToCart }: CheckoutPageProps) {
+export function CheckoutPage({
+  client,
+  onOrderConfirmed,
+  onAuthenticated,
+  onSelectProduct,
+  onBackToCart,
+}: CheckoutPageProps) {
   const [isAuthed, setIsAuthed] = useState<boolean>(() => client.isAuthenticated());
   const [cart, setCart] = useState<CartDto | null>(null);
-  const [addresses, setAddresses] = useState<DeliveryAddressDto[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<string>('');
-  const [useNewAddress, setUseNewAddress] = useState<boolean>(false);
-
-  // New / Live address form
-  const [recipientName, setRecipientName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [line1, setLine1] = useState('');
-  const [city, setCity] = useState('');
-  const [stateName, setStateName] = useState('');
-  const [postalCode, setPostalCode] = useState('');
-  const [lat, setLat] = useState<number | null>(null);
-  const [lng, setLng] = useState<number | null>(null);
-  const [isLiveLocation, setIsLiveLocation] = useState(false);
-  const [locating, setLocating] = useState(false);
-
   const [order, setOrder] = useState<OrderDto | null>(null);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -39,23 +32,12 @@ export function CheckoutPage({ client, onOrderConfirmed, onAuthenticated, onBack
   const activeOrderIdRef = useRef<string>(newClientId());
   const inFlightRef = useRef(false);
 
-  const loadCheckoutData = useCallback(async () => {
+  const loadCart = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const c = await client.getCart();
       setCart(c);
-      if (client.isAuthenticated()) {
-        const saved = await client.getAddresses();
-        setAddresses(saved);
-        if (saved.length > 0) {
-          const def = saved.find((a) => a.isDefault) ?? saved[0];
-          setSelectedAddressId(def.id);
-          setUseNewAddress(false);
-        } else {
-          setUseNewAddress(true);
-        }
-      }
     } catch (err) {
       setError(err);
     } finally {
@@ -65,90 +47,25 @@ export function CheckoutPage({ client, onOrderConfirmed, onAuthenticated, onBack
 
   useEffect(() => {
     if (isAuthed) {
-      void loadCheckoutData();
+      void loadCart();
     }
-  }, [isAuthed, loadCheckoutData]);
-
-  const handleUseLiveLocation = () => {
-    if (!navigator.geolocation) {
-      setError(new Error('Geolocation is not supported by your browser. Please enter a custom address.'));
-      return;
-    }
-
-    setLocating(true);
-    setError(null);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const { latitude, longitude } = pos.coords;
-        setLat(latitude);
-        setLng(longitude);
-        setIsLiveLocation(true);
-        setUseNewAddress(true);
-
-        try {
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}`
-          );
-          if (res.ok) {
-            const geo = (await res.json()) as {
-              address?: { road?: string; suburb?: string; city?: string; town?: string; state?: string; postcode?: string };
-            };
-            const a = geo.address;
-            if (a) {
-              setLine1([a.road, a.suburb].filter(Boolean).join(', ') || `Lat ${latitude.toFixed(4)}, Lng ${longitude.toFixed(4)}`);
-              setCity(a.city || a.town || '');
-              setStateName(a.state || '');
-              setPostalCode((a.postcode || '').replace(/\D/g, '').slice(0, 6));
-            }
-          }
-        } catch {
-          setLine1(`Live GPS (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`);
-        } finally {
-          setLocating(false);
-        }
-      },
-      (geoErr) => {
-        setLocating(false);
-        setError(new Error(`Unable to read live location: ${geoErr.message}. Please enter a custom address.`));
-      }
-    );
-  };
+  }, [isAuthed, loadCart]);
 
   const handlePlaceOrder = async () => {
     if (inFlightRef.current || submitting) return;
+    if (!selectedAddressId) {
+      setError(new Error('Please select or save a delivery address before placing your order.'));
+      return;
+    }
+
     inFlightRef.current = true;
     setSubmitting(true);
     setError(null);
 
     try {
-      let addressIdToUse = selectedAddressId;
-      let customAddress: AddAddressRequest | undefined;
-
-      if (useNewAddress || !addressIdToUse) {
-        customAddress = {
-          label: isLiveLocation ? 'Live Location' : 'Custom',
-          recipientName: recipientName.trim() || client.getCurrentUser()?.fullName || 'Shopper',
-          phone: phone.trim() || '+91-9999999999',
-          line1: line1.trim(),
-          city: city.trim(),
-          state: stateName.trim(),
-          postalCode: postalCode.trim(),
-          country: 'India',
-          latitude: lat,
-          longitude: lng,
-          isLiveLocation,
-          isDefault: addresses.length === 0,
-        };
-        const saved = await client.addAddress(customAddress);
-        addressIdToUse = saved.id;
-        setAddresses((prev) => [...prev, saved]);
-        setSelectedAddressId(saved.id);
-        setUseNewAddress(false);
-      }
-
       const intent = await client.createPaymentIntent(activeOrderIdRef.current);
       const confirmed = await client.checkout(activeOrderIdRef.current, {
-        addressId: addressIdToUse,
+        addressId: selectedAddressId,
         paymentIntentId: intent.paymentIntentId,
         paymentSignature: intent.signature,
       });
@@ -185,24 +102,64 @@ export function CheckoutPage({ client, onOrderConfirmed, onAuthenticated, onBack
       <section aria-labelledby="order-confirmed-heading">
         <div role="status" aria-live="polite" className="alert alert-success">
           <div>
-            <h2 id="order-confirmed-heading">Secured Order Confirmed!</h2>
+            <h2 id="order-confirmed-heading" style={{ marginTop: 0 }}>
+              Secured Order Confirmed!
+            </h2>
             <p>
-              Order ID: <strong>{order.orderId}</strong>
+              Order ID: <strong>{order.orderId}</strong> · Placed at {formatLocalDateTime(order.createdAtUtc)}
             </p>
-            <p>Placed at: {formatLocalDateTime(order.createdAtUtc)}</p>
-            <p>Total paid: {formatInr(order.totalInr)}</p>
-            {order.shippingAddress ? (
-              <p>
-                Deliver to: {order.shippingAddress.recipientName}, {order.shippingAddress.line1},{' '}
-                {order.shippingAddress.city} - {order.shippingAddress.postalCode}
-              </p>
-            ) : null}
             {order.payment ? (
               <p className="muted">
-                Payment Verified ({order.payment.paymentIntentId})
+                Payment Status: <strong>{order.payment.status}</strong> ({order.payment.paymentIntentId})
               </p>
             ) : null}
           </div>
+        </div>
+
+        <div className="card">
+          <h3>Ordered Items</h3>
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Unit Price</th>
+                <th>Qty</th>
+                <th>Line Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {order.lines.map((line) => (
+                <tr key={line.productId}>
+                  <td>
+                    <button
+                      type="button"
+                      className="link-btn"
+                      onClick={() => onSelectProduct(line.productId)}
+                    >
+                      {line.productName}
+                    </button>
+                  </td>
+                  <td>{formatInr(line.unitPriceInr)}</td>
+                  <td>{line.quantity}</td>
+                  <td>{formatInr(line.lineTotalInr)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {order.shippingAddress ? (
+            <p>
+              <strong>Deliver to:</strong> {order.shippingAddress.recipientName} ({order.shippingAddress.phone}),{' '}
+              {order.shippingAddress.line1}, {order.shippingAddress.city}, {order.shippingAddress.state} -{' '}
+              {order.shippingAddress.postalCode}
+            </p>
+          ) : null}
+
+          <p className="muted">
+            Subtotal: {formatInr(order.subtotalInr)} · Shipping:{' '}
+            {order.shippingInr === 0 ? 'Free' : formatInr(order.shippingInr)}
+          </p>
+          <p className="total">Total Paid: {formatInr(order.totalInr)}</p>
         </div>
       </section>
     );
@@ -218,7 +175,7 @@ export function CheckoutPage({ client, onOrderConfirmed, onAuthenticated, onBack
 
       {!loading && cart ? (
         cart.items.length === 0 ? (
-          <div>
+          <div className="card">
             <p>Your cart is empty.</p>
             <button type="button" className="btn btn-secondary" onClick={onBackToCart}>
               Return to cart
@@ -226,71 +183,15 @@ export function CheckoutPage({ client, onOrderConfirmed, onAuthenticated, onBack
           </div>
         ) : (
           <div className="totals-box">
-            <h3>1. Delivery Address</h3>
+            <h3>1. Select or Manage Delivery Address</h3>
+            <AddressBook
+              client={client}
+              selectable
+              selectedAddressId={selectedAddressId}
+              onSelectAddress={setSelectedAddressId}
+            />
 
-            {addresses.length > 0 && !useNewAddress ? (
-              <div className="field" style={{ marginBottom: '0.75rem' }}>
-                <label htmlFor="saved-address">Select saved address</label>
-                <select
-                  id="saved-address"
-                  value={selectedAddressId}
-                  onChange={(e) => setSelectedAddressId(e.target.value)}
-                >
-                  {addresses.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.label}: {a.recipientName}, {a.line1}, {a.city} - {a.postalCode}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : null}
-
-            <div className="actions" style={{ marginBottom: '1rem' }}>
-              <button type="button" className="btn btn-secondary" onClick={handleUseLiveLocation} disabled={locating}>
-                {locating ? 'Detecting live location...' : 'Use Live Location (GPS)'}
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => {
-                  setUseNewAddress((v) => !v);
-                  setIsLiveLocation(false);
-                }}
-              >
-                {useNewAddress ? 'Use Saved Address' : 'Add Custom Address'}
-              </button>
-            </div>
-
-            {useNewAddress ? (
-              <div className="filter-bar">
-                <div className="field">
-                  <label htmlFor="addr-name">Recipient Name</label>
-                  <input id="addr-name" required value={recipientName} onChange={(e) => setRecipientName(e.target.value)} />
-                </div>
-                <div className="field">
-                  <label htmlFor="addr-phone">Phone</label>
-                  <input id="addr-phone" required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91-98..." />
-                </div>
-                <div className="field">
-                  <label htmlFor="addr-line1">Address Line 1</label>
-                  <input id="addr-line1" required value={line1} onChange={(e) => setLine1(e.target.value)} />
-                </div>
-                <div className="field">
-                  <label htmlFor="addr-city">City</label>
-                  <input id="addr-city" required value={city} onChange={(e) => setCity(e.target.value)} />
-                </div>
-                <div className="field">
-                  <label htmlFor="addr-state">State</label>
-                  <input id="addr-state" required value={stateName} onChange={(e) => setStateName(e.target.value)} />
-                </div>
-                <div className="field">
-                  <label htmlFor="addr-pin">PIN Code (6 digits)</label>
-                  <input id="addr-pin" required maxLength={6} value={postalCode} onChange={(e) => setPostalCode(e.target.value)} />
-                </div>
-              </div>
-            ) : null}
-
-            <h3>2. Order Summary</h3>
+            <h3 style={{ marginTop: '1.25rem' }}>2. Order Summary</h3>
             <p>Items: {cart.items.reduce((sum, i) => sum + i.quantity, 0)}</p>
             <p>Subtotal: {formatInr(cart.subtotalInr)}</p>
             <p>Shipping: {cart.shippingInr === 0 ? 'Free' : formatInr(cart.shippingInr)}</p>
@@ -303,7 +204,7 @@ export function CheckoutPage({ client, onOrderConfirmed, onAuthenticated, onBack
               </button>
               <button
                 type="button"
-                className="btn btn-primary"
+                className="btn btn-accent"
                 disabled={submitting || !cart.canCheckout}
                 onClick={handlePlaceOrder}
               >

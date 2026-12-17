@@ -6,6 +6,8 @@ import { ApiError, IplStoreApiClient } from '../src/api/client';
 import { ProductDetailPage } from '../src/pages/ProductDetailPage';
 import { CartPage } from '../src/pages/CartPage';
 import { CheckoutPage } from '../src/pages/CheckoutPage';
+import { ProfilePage } from '../src/pages/ProfilePage';
+import { OrderHistoryPage } from '../src/pages/OrderHistoryPage';
 import type { CartDto, DeliveryAddressDto, OrderDto, PaymentIntentDto, ProductDto } from '../src/api/types';
 
 function makeProduct(overrides: Partial<ProductDto> = {}): ProductDto {
@@ -64,6 +66,7 @@ describe('Frontend v2 flows, validation, auth gate, retry safety, and accessibil
         client={client}
         productId="mi-jersey"
         onBack={() => {}}
+        onGoToCart={() => {}}
         onCartUpdated={() => {}}
       />
     );
@@ -133,6 +136,7 @@ describe('Frontend v2 flows, validation, auth gate, retry safety, and accessibil
         client={unauthClient}
         onOrderConfirmed={() => {}}
         onAuthenticated={() => {}}
+        onSelectProduct={() => {}}
         onBackToCart={() => {}}
       />
     );
@@ -192,6 +196,7 @@ describe('Frontend v2 flows, validation, auth gate, retry safety, and accessibil
         client={authedClient}
         onOrderConfirmed={() => {}}
         onAuthenticated={() => {}}
+        onSelectProduct={() => {}}
         onBackToCart={() => {}}
       />
     );
@@ -217,6 +222,7 @@ describe('Frontend v2 flows, validation, auth gate, retry safety, and accessibil
         client={client}
         productId="mi-jersey"
         onBack={() => {}}
+        onGoToCart={() => {}}
         onCartUpdated={() => {}}
       />
     );
@@ -232,5 +238,83 @@ describe('Frontend v2 flows, validation, auth gate, retry safety, and accessibil
 
     await userEvent.click(screen.getByRole('button', { name: /Add to cart/i }));
     await waitFor(() => expect(setCartSpy).toHaveBeenCalledWith('mi-jersey', 10, expect.any(String)));
+  });
+
+  it('shows Go To Kart button after adding an item on ProductDetailPage', async () => {
+    const client = new IplStoreApiClient('', 'g-1');
+    vi.spyOn(client, 'getProduct').mockResolvedValue(makeProduct());
+    vi.spyOn(client, 'getCart').mockResolvedValue(makeCart({ items: [] }));
+    vi.spyOn(client, 'setCartItem').mockResolvedValue(makeCart());
+    const goToCartSpy = vi.fn();
+
+    render(
+      <ProductDetailPage
+        client={client}
+        productId="mi-jersey"
+        onBack={() => {}}
+        onGoToCart={goToCartSpy}
+        onCartUpdated={() => {}}
+      />
+    );
+
+    await screen.findByText('MI Jersey');
+    expect(screen.queryByRole('button', { name: /Go To Kart/i })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /Add to cart/i }));
+    const goBtn = await screen.findByRole('button', { name: /Go To Kart/i });
+    await userEvent.click(goBtn);
+    expect(goToCartSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders ProfilePage with user details and OrderHistoryPage with clickable item links', async () => {
+    const client = new IplStoreApiClient('', 'g-1');
+    const user = {
+      id: 'asha',
+      email: 'asha@iplstore.in',
+      fullName: 'Asha Sharma',
+      role: 'Shopper' as const,
+      tenantId: null,
+      isActive: true,
+    };
+    vi.spyOn(client, 'getMe').mockResolvedValue(user);
+    vi.spyOn(client, 'getAddresses').mockResolvedValue([]);
+
+    const { unmount } = render(<ProfilePage client={client} />);
+    expect(await screen.findByText('Asha Sharma')).toBeInTheDocument();
+    expect(screen.getByText('asha@iplstore.in')).toBeInTheDocument();
+    unmount();
+
+    const selectProductSpy = vi.fn();
+    vi.spyOn(client, 'getOrders').mockResolvedValue({
+      items: [
+        {
+          orderId: 'ord-v3-ui',
+          userId: 'asha',
+          lines: [
+            {
+              productId: 'mi-jersey',
+              productName: 'MI Jersey',
+              unitPriceInr: 1999,
+              quantity: 1,
+              lineTotalInr: 1999,
+              tenantId: 'mi',
+            },
+          ],
+          subtotalInr: 1999,
+          shippingInr: 0,
+          totalInr: 1999,
+          createdAtUtc: '2026-12-18T00:00:00Z',
+          status: 'Confirmed',
+        },
+      ],
+      nextPageToken: null,
+      totalCount: 1,
+      pageSize: 5,
+    });
+
+    render(<OrderHistoryPage client={client} onSelectProduct={selectProductSpy} />);
+    const itemLink = await screen.findByRole('button', { name: 'MI Jersey' });
+    await userEvent.click(itemLink);
+    expect(selectProductSpy).toHaveBeenCalledWith('mi-jersey');
   });
 });
