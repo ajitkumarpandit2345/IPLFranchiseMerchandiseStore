@@ -358,17 +358,19 @@ describe('Frontend v2 flows, validation, auth gate, retry safety, and accessibil
     expect(screen.queryByRole('button', { name: /^Orders$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Franchise Portal$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Super Admin$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^IPL Platform Admin$/i })).not.toBeInTheDocument();
     const logoutBtn = screen.getByTitle('Logout');
     expect(logoutBtn.querySelector('svg')).toBeInTheDocument();
+    const profileBtn = screen.getByRole('button', { name: 'Profile' });
+    expect(profileBtn.closest('.user-switcher')).toBe(logoutBtn.closest('.user-switcher'));
     expect(screen.getByText('Page 1 of 2')).toBeInTheDocument();
 
-    const profileBtn = screen.getByRole('button', { name: 'Profile' });
     await userEvent.click(profileBtn);
     const menu = screen.getByRole('menu', { name: 'Profile menu' });
     expect(menu).toHaveTextContent('My Details');
     expect(menu).toHaveTextContent('Franchise Portal');
     expect(menu).toHaveTextContent('Super Admin');
-    expect(menu).toHaveTextContent('Platform Super User');
+    expect(menu).not.toHaveTextContent('Platform Super User');
     expect(menu).toHaveTextContent('Registered Shoppers');
 
     await userEvent.click(screen.getByRole('menuitem', { name: 'Registered Shoppers' }));

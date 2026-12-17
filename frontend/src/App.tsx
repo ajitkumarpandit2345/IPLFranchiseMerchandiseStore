@@ -136,148 +136,127 @@ export function App({ client = apiClient }: AppProps) {
                 Cart ({cartCount})
               </button>
             ) : null}
+          </nav>
+
+          <div className="user-switcher">
             {currentUser ? (
-              <div
-                className="profile-menu-wrapper"
-                onMouseEnter={() => setProfileMenuOpen(true)}
-                onMouseLeave={() => setProfileMenuOpen(false)}
-              >
-                <button
-                  type="button"
-                  className={
-                    view.name === 'profile' ||
-                    view.name === 'shoppers' ||
-                    view.name === 'orders' ||
-                    view.name === 'franchise' ||
-                    view.name === 'superadmin'
-                      ? 'nav-btn active'
-                      : 'nav-btn'
-                  }
-                  aria-haspopup="menu"
-                  aria-expanded={profileMenuOpen}
-                  onClick={() => setProfileMenuOpen(true)}
+              <>
+                <div
+                  className="profile-menu-wrapper"
+                  onMouseEnter={() => setProfileMenuOpen(true)}
+                  onMouseLeave={() => setProfileMenuOpen(false)}
                 >
-                  Profile
-                </button>
-                {profileMenuOpen ? (
-                  <div className="profile-dropdown" role="menu" aria-label="Profile menu">
-                    <div className="profile-dropdown-header">
-                      {currentUser.fullName} ({currentUser.role})
-                    </div>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="profile-dropdown-item"
-                      onClick={() => {
-                        setProfileMenuOpen(false);
-                        setView({ name: 'profile' });
-                      }}
-                    >
-                      My Details
-                    </button>
-                    {currentUser.role === 'Shopper' ? (
-                      <>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className="profile-dropdown-item"
-                          onClick={() => {
-                            setProfileMenuOpen(false);
-                            setView({ name: 'orders' });
-                          }}
-                        >
-                          My Orders
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className="profile-dropdown-item"
-                          onClick={() => {
-                            setProfileMenuOpen(false);
-                            setView({ name: 'cart' });
-                          }}
-                        >
-                          My Cart
-                        </button>
-                      </>
-                    ) : null}
-                    {currentUser.role === 'FranchiseAdmin' || currentUser.role === 'SuperAdmin' ? (
+                  <button
+                    type="button"
+                    className={
+                      view.name === 'profile' ||
+                      view.name === 'shoppers' ||
+                      view.name === 'orders' ||
+                      view.name === 'franchise' ||
+                      view.name === 'superadmin'
+                        ? 'nav-btn active'
+                        : 'nav-btn'
+                    }
+                    aria-haspopup="menu"
+                    aria-expanded={profileMenuOpen}
+                    onClick={() => setProfileMenuOpen(true)}
+                  >
+                    Profile
+                  </button>
+                  {profileMenuOpen ? (
+                    <div className="profile-dropdown" role="menu" aria-label="Profile menu">
+                      <div className="profile-dropdown-header">
+                        {currentUser.fullName} ({currentUser.role})
+                      </div>
                       <button
                         type="button"
                         role="menuitem"
                         className="profile-dropdown-item"
                         onClick={() => {
                           setProfileMenuOpen(false);
-                          setView({ name: 'franchise' });
+                          setView({ name: 'profile' });
                         }}
                       >
-                        Franchise Portal
+                        My Details
                       </button>
-                    ) : null}
-                    {currentUser.role === 'SuperAdmin' ? (
-                      <>
+                      {currentUser.role === 'Shopper' ? (
+                        <>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="profile-dropdown-item"
+                            onClick={() => {
+                              setProfileMenuOpen(false);
+                              setView({ name: 'orders' });
+                            }}
+                          >
+                            My Orders
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="profile-dropdown-item"
+                            onClick={() => {
+                              setProfileMenuOpen(false);
+                              setView({ name: 'cart' });
+                            }}
+                          >
+                            My Cart
+                          </button>
+                        </>
+                      ) : null}
+                      {currentUser.role === 'FranchiseAdmin' || currentUser.role === 'SuperAdmin' ? (
                         <button
                           type="button"
                           role="menuitem"
                           className="profile-dropdown-item"
                           onClick={() => {
                             setProfileMenuOpen(false);
-                            setView({ name: 'superadmin' });
+                            setView({ name: 'franchise' });
                           }}
                         >
-                          Super Admin
+                          Franchise Portal
                         </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className="profile-dropdown-item"
-                          onClick={() => {
-                            setProfileMenuOpen(false);
-                            setView({ name: 'profile' });
-                          }}
-                        >
-                          Platform Super User
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className="profile-dropdown-item"
-                          onClick={() => {
-                            setProfileMenuOpen(false);
-                            setView({ name: 'shoppers' });
-                          }}
-                        >
-                          Registered Shoppers
-                        </button>
-                      </>
-                    ) : null}
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="profile-dropdown-item"
-                      title="Logout"
-                      aria-label="Logout"
-                      onClick={handleLogout}
-                    >
-                      <PowerIcon />
-                    </button>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-          </nav>
-
-          <div className="user-switcher">
-            {currentUser ? (
-              <>
-                <button
-                  type="button"
-                  className="nav-btn"
-                  onClick={() => setView({ name: 'profile' })}
-                  title="View Profile"
-                >
-                  {currentUser.fullName}
-                </button>
+                      ) : null}
+                      {currentUser.role === 'SuperAdmin' ? (
+                        <>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="profile-dropdown-item"
+                            onClick={() => {
+                              setProfileMenuOpen(false);
+                              setView({ name: 'superadmin' });
+                            }}
+                          >
+                            Super Admin
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="profile-dropdown-item"
+                            onClick={() => {
+                              setProfileMenuOpen(false);
+                              setView({ name: 'shoppers' });
+                            }}
+                          >
+                            Registered Shoppers
+                          </button>
+                        </>
+                      ) : null}
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="profile-dropdown-item"
+                        title="Logout"
+                        aria-label="Logout"
+                        onClick={handleLogout}
+                      >
+                        <PowerIcon />
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
                 <button
                   type="button"
                   className="btn-logout-icon"

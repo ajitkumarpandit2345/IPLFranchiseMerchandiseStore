@@ -59,7 +59,7 @@ Covers typed API client contracts, validation errors, price-change acceptance, d
 ---
 
 ## Version 2 – 4 Multi-Franchisee Platform
-See [DESIGN_v2.md](DESIGN_v2.md), [design_v3.md](design_v3.md), and [DESIGN_v4.md](DESIGN_v4.md) for the platform evolution and architecture.
+See [DESIGN_v2.md](implementation/DESIGN_v2.md), [DESIGN_v3.md](implementation/DESIGN_v3.md), and [DESIGN_v4.md](implementation/DESIGN_v4.md) for the platform evolution and architecture.
 
 ### Demo Accounts (Seeded Automatically)
 | Role | Email | Password | Scope |
