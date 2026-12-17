@@ -6,6 +6,12 @@ services:
     dockerfilePath: ./src/IplStore.Api/Dockerfile
     dockerContext: .
     healthCheckPath: /health/live
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths:
+        - src/**
+        - Directory.Build.props
+        - IplStore.slnx
     envVars:
       - key: ASPNETCORE_ENVIRONMENT
         value: Production
