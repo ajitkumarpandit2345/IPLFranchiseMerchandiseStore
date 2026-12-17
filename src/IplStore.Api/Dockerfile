@@ -14,6 +14,5 @@ RUN dotnet publish src/IplStore.Api/IplStore.Api.csproj -c Release -o /app/publi
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 EXPOSE 8080
-ENV ASPNETCORE_URLS=http://+:8080
 COPY --from=build /app/publish .
-ENTRYPOINT ["dotnet", "IplStore.Api.dll"]
+CMD ["sh", "-c", "ASPNETCORE_URLS=http://+:${PORT:-8080} dotnet IplStore.Api.dll"]

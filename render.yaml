@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: ipl-store-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./src/IplStore.Api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health/live
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: Cosmos__StorageProvider
+        value: InMemory
+      - key: Auth__SigningKey
+        generateValue: true
+      - key: Auth__PaymentHmacSecret
+        generateValue: true
