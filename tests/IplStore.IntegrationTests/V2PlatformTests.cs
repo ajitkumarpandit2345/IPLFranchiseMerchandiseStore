@@ -1,0 +1,132 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using FluentAssertions;
+using IplStore.Application;
+using IplStore.Domain;
+
+namespace IplStore.IntegrationTests;
+
+public class V2PlatformTests
+{
+    private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    [Fact]
+    public async Task GuestCanBrowsePriceAscAndAddCart_CheckoutRequiresAuth_SignUpMergesCartAndCompletesSecuredOrder()
+    {
+        using var factory = new InMemoryApiFactory();
+        var client = factory.CreateClient();
+        var guestId = "guest-walkthrough-1";
+        client.DefaultRequestHeaders.Add("X-Guest-Id", guestId);
+
+        // 1. Public search returns items in ascending order by price
+        var page = await client.GetFromJsonAsync<PagedResult<V2ProductDto>>("/api/v2/products?pageSize=10", JsonOpts);
+        page!.Items.Should().NotBeEmpty();
+        page.Items.Select(p => p.PriceInr).Should().BeInAscendingOrder();
+
+        // 2. Guest adds 2 CSK Caps to cart without login
+        var addReq = new HttpRequestMessage(HttpMethod.Put, "/api/v2/cart/items")
+        {
+            Content = JsonContent.Create(new SetCartItemRequest("csk-cap", 2))
+        };
+        addReq.Headers.Add("X-Request-Id", "guest-req-1");
+        var cartResp = await client.SendAsync(addReq);
+        cartResp.EnsureSuccessStatusCode();
+
+        // 3. Guest checkout is rejected with 401 Unauthorized
+        var unauthCheckout = await client.PostAsJsonAsync("/api/v2/checkout", new V2CheckoutRequest("ord-guest-1"));
+        unauthCheckout.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        // 4. Sign up -> guest cart merges automatically
+        var signupResp = await client.PostAsJsonAsync("/api/v2/auth/signup",
+            new SignUpRequest("virat.fan@iplstore.in", "Virat Fan", "Pass@123", guestId));
+        signupResp.StatusCode.Should().Be(HttpStatusCode.Created);
+        var auth = await signupResp.Content.ReadFromJsonAsync<AuthResponse>(JsonOpts);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.AccessToken);
+        var mergedCart = await client.GetFromJsonAsync<CartDto>("/api/v2/cart", JsonOpts);
+        mergedCart!.Items.Should().ContainSingle(i => i.ProductId == "csk-cap" && i.Quantity == 2);
+
+        // 5. Add live/custom address
+        var addrResp = await client.PostAsJsonAsync("/api/v2/me/addresses", new AddAddressRequest(
+            "Live Location", "Virat Fan", "+91-9876543210", "MG Road", "Bengaluru", "Karnataka", "560001", "India",
+            12.9716, 77.5946, true, true));
+        addrResp.StatusCode.Should().Be(HttpStatusCode.Created);
+        var addr = await addrResp.Content.ReadFromJsonAsync<DeliveryAddressDto>(JsonOpts);
+
+        // 6. Payment intent + tampered signature fails and rolls back stock
+        var orderId = "ord-v2-1";
+        var intentResp = await client.PostAsJsonAsync("/api/v2/payment-intent", new CheckoutRequest(orderId));
+        intentResp.EnsureSuccessStatusCode();
+        var intent = await intentResp.Content.ReadFromJsonAsync<PaymentIntentDto>(JsonOpts);
+
+        var tamperedResp = await client.PostAsJsonAsync("/api/v2/checkout",
+            new V2CheckoutRequest(orderId, addr!.Id, null, intent!.PaymentIntentId, "tampered-sig"));
+        tamperedResp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var capAfterTamper = await client.GetFromJsonAsync<ProductDto>("/api/v2/products/csk-cap", JsonOpts);
+        capAfterTamper!.StockQuantity.Should().Be(100); // Stock rolled back completely
+
+        // 7. Valid signature succeeds and snapshots address + payment
+        var okResp = await client.PostAsJsonAsync("/api/v2/checkout",
+            new V2CheckoutRequest(orderId, addr.Id, null, intent.PaymentIntentId, intent.Signature));
+        okResp.StatusCode.Should().Be(HttpStatusCode.Created);
+        var order = await okResp.Content.ReadFromJsonAsync<V2OrderDto>(JsonOpts);
+        order!.ShippingAddress!.PostalCode.Should().Be("560001");
+        order.Payment!.Status.Should().Be("Verified");
+    }
+
+    [Fact]
+    public async Task FranchiseAdmin_IsIsolatedToOwnTenant_AndSuperAdminCanOnboardFranchise()
+    {
+        using var factory = new InMemoryApiFactory();
+        var miClient = factory.CreateClient();
+
+        // Login as MI FranchiseAdmin
+        var loginResp = await miClient.PostAsJsonAsync("/api/v2/auth/login",
+            new LoginRequest("mi.admin@iplstore.in", "Franchise@123"));
+        loginResp.EnsureSuccessStatusCode();
+        var miAuth = await loginResp.Content.ReadFromJsonAsync<AuthResponse>(JsonOpts);
+        miClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", miAuth!.AccessToken);
+
+        // MI admin creates an MI product
+        var createResp = await miClient.PostAsJsonAsync("/api/v2/franchise/products",
+            new CreateProductRequest("MI Bucket Hat", ProductType.Cap, "Blue hat", 699.00m, 15));
+        createResp.StatusCode.Should().Be(HttpStatusCode.Created);
+        var created = await createResp.Content.ReadFromJsonAsync<V2ProductDto>(JsonOpts);
+
+        // MI admin tries to edit CSK Cap -> 403 Forbidden
+        var cskCap = await miClient.GetFromJsonAsync<ProductDto>("/api/v2/products/csk-cap", JsonOpts);
+        var crossTenantEdit = new HttpRequestMessage(HttpMethod.Put, "/api/v2/franchise/products/csk-cap")
+        {
+            Content = JsonContent.Create(new UpdateFranchiseProductRequest(null, null, null, 100m, null))
+        };
+        crossTenantEdit.Headers.TryAddWithoutValidation("If-Match", cskCap!.ETag);
+        var forbiddenResp = await miClient.SendAsync(crossTenantEdit);
+        forbiddenResp.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        // MI admin soft-deletes their own product -> hidden from public search
+        var delResp = await miClient.DeleteAsync($"/api/v2/franchise/products/{created!.Id}");
+        delResp.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var publicSearch = await miClient.GetFromJsonAsync<PagedResult<V2ProductDto>>("/api/v2/products?q=Bucket", JsonOpts);
+        publicSearch!.Items.Should().BeEmpty();
+
+        // SuperAdmin onboards a new franchise
+        var superClient = factory.CreateClient();
+        var superLogin = await superClient.PostAsJsonAsync("/api/v2/auth/login",
+            new LoginRequest("superadmin@iplstore.in", "Super@123"));
+        superLogin.EnsureSuccessStatusCode();
+        var superAuth = await superLogin.Content.ReadFromJsonAsync<AuthResponse>(JsonOpts);
+        superClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", superAuth!.AccessToken);
+
+        var srhResp = await superClient.PostAsJsonAsync("/api/v2/admin/franchises",
+            new CreateFranchiseRequest("srh", "Sunrisers Hyderabad"));
+        srhResp.StatusCode.Should().Be(HttpStatusCode.Created);
+    }
+}

@@ -1,0 +1,246 @@
+import { useCallback, useEffect, useState } from 'react';
+import { IplStoreApiClient } from '../api/client';
+import type { AuditLogDto, FranchiseDto, OrderDto, UserDto } from '../api/types';
+import { formatInr, formatLocalDateTime } from '../utils/format';
+import { ErrorBanner } from '../components/ErrorBanner';
+
+interface SuperAdminPageProps {
+  client: IplStoreApiClient;
+}
+
+export function SuperAdminPage({ client }: SuperAdminPageProps) {
+  const [tab, setTab] = useState<'franchises' | 'users' | 'orders' | 'audit'>('franchises');
+  const [franchises, setFranchises] = useState<FranchiseDto[]>([]);
+  const [users, setUsers] = useState<UserDto[]>([]);
+  const [orders, setOrders] = useState<OrderDto[]>([]);
+  const [audit, setAudit] = useState<AuditLogDto[]>([]);
+  const [error, setError] = useState<unknown>(null);
+  const [status, setStatus] = useState<string | null>(null);
+
+  // Create franchise
+  const [newFranchiseId, setNewFranchiseId] = useState('');
+  const [newFranchiseName, setNewFranchiseName] = useState('');
+
+  // Create franchise admin
+  const [adminEmail, setAdminEmail] = useState('');
+  const [adminName, setAdminName] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
+  const [adminTenantId, setAdminTenantId] = useState('mi');
+
+  const loadData = useCallback(async () => {
+    setError(null);
+    try {
+      if (tab === 'franchises') setFranchises(await client.getAdminFranchises());
+      else if (tab === 'users') {
+        setUsers(await client.getAdminUsers());
+        setFranchises(await client.getAdminFranchises());
+      } else if (tab === 'orders') setOrders(await client.getAdminOrders());
+      else setAudit(await client.getAdminAudit(50));
+    } catch (err) {
+      setError(err);
+    }
+  }, [client, tab]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  const handleCreateFranchise = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setStatus(null);
+    try {
+      const created = await client.createFranchise(newFranchiseId, newFranchiseName);
+      setStatus(`Franchise '${created.name}' (${created.id}) created.`);
+      setNewFranchiseId('');
+      setNewFranchiseName('');
+      await loadData();
+    } catch (err) {
+      setError(err);
+    }
+  };
+
+  const handleCreateFranchiseAdmin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setStatus(null);
+    try {
+      const created = await client.createFranchiseAdmin(adminEmail, adminName, adminPassword, adminTenantId);
+      setStatus(`FranchiseAdmin '${created.email}' assigned to ${created.tenantId}.`);
+      setAdminEmail('');
+      setAdminName('');
+      setAdminPassword('');
+      await loadData();
+    } catch (err) {
+      setError(err);
+    }
+  };
+
+  return (
+    <section aria-labelledby="superadmin-heading">
+      <h2 id="superadmin-heading">Super Admin Console</h2>
+
+      <div className="nav-links" style={{ marginBottom: '1rem' }}>
+        <button type="button" className={tab === 'franchises' ? 'nav-btn active' : 'nav-btn'} onClick={() => setTab('franchises')}>
+          Franchises
+        </button>
+        <button type="button" className={tab === 'users' ? 'nav-btn active' : 'nav-btn'} onClick={() => setTab('users')}>
+          Users & Admins
+        </button>
+        <button type="button" className={tab === 'orders' ? 'nav-btn active' : 'nav-btn'} onClick={() => setTab('orders')}>
+          All Orders
+        </button>
+        <button type="button" className={tab === 'audit' ? 'nav-btn active' : 'nav-btn'} onClick={() => setTab('audit')}>
+          Audit Trail
+        </button>
+      </div>
+
+      <ErrorBanner error={error} onRetry={loadData} />
+      {status ? <p role="status" className="alert alert-success">{status}</p> : null}
+
+      {tab === 'franchises' ? (
+        <>
+          <form onSubmit={handleCreateFranchise} className="filter-bar">
+            <div className="field">
+              <label htmlFor="sa-fid">Slug / ID</label>
+              <input id="sa-fid" required value={newFranchiseId} onChange={(e) => setNewFranchiseId(e.target.value)} placeholder="e.g. srh" />
+            </div>
+            <div className="field">
+              <label htmlFor="sa-fname">Franchise Name</label>
+              <input id="sa-fname" required value={newFranchiseName} onChange={(e) => setNewFranchiseName(e.target.value)} placeholder="e.g. Sunrisers Hyderabad" />
+            </div>
+            <button type="submit" className="btn btn-primary" style={{ alignSelf: 'flex-end' }}>
+              Onboard Franchise
+            </button>
+          </form>
+
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {franchises.map((f) => (
+                <tr key={f.id}>
+                  <td>{f.id}</td>
+                  <td>{f.name}</td>
+                  <td>{f.isActive ? 'Active' : 'Suspended'}</td>
+                  <td>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={async () => {
+                        await client.toggleFranchise(f.id, !f.isActive);
+                        await loadData();
+                      }}
+                    >
+                      {f.isActive ? 'Suspend' : 'Activate'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      ) : null}
+
+      {tab === 'users' ? (
+        <>
+          <form onSubmit={handleCreateFranchiseAdmin} className="filter-bar">
+            <div className="field">
+              <label htmlFor="sa-uemail">Admin Email</label>
+              <input id="sa-uemail" type="email" required value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="sa-uname">Full Name</label>
+              <input id="sa-uname" required value={adminName} onChange={(e) => setAdminName(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="sa-upass">Password</label>
+              <input id="sa-upass" type="password" minLength={6} required value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="sa-utenant">Franchise</label>
+              <select id="sa-utenant" value={adminTenantId} onChange={(e) => setAdminTenantId(e.target.value)}>
+                {franchises.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name} ({f.id})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button type="submit" className="btn btn-primary" style={{ alignSelf: 'flex-end' }}>
+              Create Franchise Admin
+            </button>
+          </form>
+
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Franchise</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((u) => (
+                <tr key={u.id}>
+                  <td>{u.fullName}</td>
+                  <td>{u.email}</td>
+                  <td>{u.role}</td>
+                  <td>{u.tenantId ?? '-'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      ) : null}
+
+      {tab === 'orders' ? (
+        <div className="order-list">
+          {orders.map((o) => (
+            <article key={o.orderId} className="card">
+              <div className="card-header">
+                <strong>Order #{o.orderId.slice(0, 8)} (User: {o.userId})</strong>
+                <span>{formatLocalDateTime(o.createdAtUtc)}</span>
+              </div>
+              <p className="total">{formatInr(o.totalInr)}</p>
+            </article>
+          ))}
+        </div>
+      ) : null}
+
+      {tab === 'audit' ? (
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Entity</th>
+              <th>Actor</th>
+              <th>Change</th>
+              <th>Reason</th>
+            </tr>
+          </thead>
+          <tbody>
+            {audit.map((a) => (
+              <tr key={a.id}>
+                <td>{formatLocalDateTime(a.timestampUtc)}</td>
+                <td>{a.entityId}</td>
+                <td>{a.actor}</td>
+                <td>
+                  {a.field}: {a.oldValue} → {a.newValue}
+                </td>
+                <td>{a.reason}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+    </section>
+  );
+}

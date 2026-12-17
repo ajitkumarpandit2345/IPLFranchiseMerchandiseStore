@@ -46,3 +46,13 @@ public sealed class CheckoutConflictException : Exception
         FailingLines = failingLines;
     }
 }
+
+public sealed class ForbiddenAccessException : Exception
+{
+    public ForbiddenAccessException(string message) : base(message) { }
+}
+
+public sealed class UnauthorizedException : Exception
+{
+    public UnauthorizedException(string message) : base(message) { }
+}

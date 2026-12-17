@@ -17,10 +17,21 @@ public sealed class InMemoryStoreState
     public Dictionary<string, List<Order>> OrdersByUser { get; } = new(StringComparer.Ordinal);
     public Dictionary<string, List<AuditLogEntry>> AuditByEntity { get; } = new(StringComparer.Ordinal);
     public ConcurrentDictionary<string, IdempotencyRecord> Idempotency { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, AppUser> Users { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, Franchise> Franchises { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public ConcurrentDictionary<string, CheckoutSaga> Sagas { get; } = new(StringComparer.Ordinal);
 
-    public InMemoryStoreState()
+    public InMemoryStoreState(IPasswordHasher hasher)
     {
         var now = DateTimeOffset.UtcNow;
+        foreach (var f in SeedCatalogue.GetDefaultFranchises(now))
+        {
+            Franchises[f.Id] = f;
+        }
+        foreach (var u in SeedCatalogue.GetDefaultUsers(now, hasher))
+        {
+            Users[u.Id] = u;
+        }
         foreach (var p in SeedCatalogue.GetDefaultProducts(now))
         {
             p.ETag = Guid.NewGuid().ToString("N");
@@ -31,6 +42,7 @@ public sealed class InMemoryStoreState
     internal static Product CloneProduct(Product p) => new()
     {
         Id = p.Id,
+        TenantId = p.TenantId,
         Name = p.Name,
         NameLower = p.Name.ToLowerInvariant(),
         Type = p.Type,
@@ -40,6 +52,8 @@ public sealed class InMemoryStoreState
         StockQuantity = p.StockQuantity,
         IsLimitedEdition = p.IsLimitedEdition,
         EditionSize = p.EditionSize,
+        IsDeleted = p.IsDeleted,
+        CreatedBy = p.CreatedBy,
         UpdatedAtUtc = p.UpdatedAtUtc,
         ETag = p.ETag
     };
@@ -106,6 +120,56 @@ public sealed class InMemoryProductRepository : IProductRepository
         }
 
         return Task.FromResult(new PagedResult<Product>(page, nextToken, totalCount, query.PageSize));
+    }
+
+    public Task<PagedResult<Product>> SearchPriceAscAsync(V2ProductSearchQuery query, CancellationToken ct)
+    {
+        List<Product> filtered;
+        lock (_state.Gate)
+        {
+            IEnumerable<Product> q = _state.Products.Values.Where(p => !p.IsDeleted);
+            if (!string.IsNullOrWhiteSpace(query.Q))
+                q = q.Where(p => p.Name.Contains(query.Q, StringComparison.OrdinalIgnoreCase));
+            if (query.Type.HasValue)
+                q = q.Where(p => p.Type == query.Type.Value);
+            if (!string.IsNullOrWhiteSpace(query.Franchise))
+                q = q.Where(p => string.Equals(p.Franchise, query.Franchise, StringComparison.OrdinalIgnoreCase));
+            if (!string.IsNullOrWhiteSpace(query.TenantId))
+                q = q.Where(p => string.Equals(p.TenantId, query.TenantId, StringComparison.OrdinalIgnoreCase));
+
+            filtered = q.OrderBy(p => p.PriceInr).ThenBy(p => p.Id, StringComparer.Ordinal).Select(InMemoryStoreState.CloneProduct).ToList();
+        }
+
+        var totalCount = filtered.Count;
+        var skip = 0;
+        if (!string.IsNullOrWhiteSpace(query.ContinuationToken))
+        {
+            skip = int.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(query.ContinuationToken)));
+        }
+
+        var page = filtered.Skip(skip).Take(query.PageSize + 1).ToList();
+        string? nextToken = null;
+        if (page.Count > query.PageSize)
+        {
+            page.RemoveAt(page.Count - 1);
+            nextToken = Convert.ToBase64String(Encoding.UTF8.GetBytes((skip + query.PageSize).ToString()));
+        }
+
+        return Task.FromResult(new PagedResult<Product>(page, nextToken, totalCount, query.PageSize));
+    }
+
+    public Task<IReadOnlyList<Product>> ListByTenantAsync(string tenantId, bool includeDeleted, CancellationToken ct)
+    {
+        lock (_state.Gate)
+        {
+            var items = _state.Products.Values
+                .Where(p => string.Equals(p.TenantId, tenantId, StringComparison.OrdinalIgnoreCase) && (includeDeleted || !p.IsDeleted))
+                .OrderBy(p => p.PriceInr)
+                .ThenBy(p => p.Id, StringComparer.Ordinal)
+                .Select(InMemoryStoreState.CloneProduct)
+                .ToList();
+            return Task.FromResult<IReadOnlyList<Product>>(items);
+        }
     }
 
     public Task<Product?> GetByIdAsync(string id, CancellationToken ct)
@@ -256,6 +320,31 @@ public sealed class InMemoryOrderRepository : IOrderRepository
 
         return Task.FromResult(new PagedResult<Order>(page, nextToken, filtered.Count, query.PageSize));
     }
+
+    public Task<IReadOnlyList<Order>> ListByTenantAsync(string tenantId, CancellationToken ct)
+    {
+        lock (_state.Gate)
+        {
+            var items = _state.OrdersByUser.Values
+                .SelectMany(l => l)
+                .Where(o => o.TenantIds.Contains(tenantId, StringComparer.OrdinalIgnoreCase))
+                .OrderByDescending(o => o.CreatedAtUtc)
+                .ToList();
+            return Task.FromResult<IReadOnlyList<Order>>(items);
+        }
+    }
+
+    public Task<IReadOnlyList<Order>> ListAllAsync(CancellationToken ct)
+    {
+        lock (_state.Gate)
+        {
+            var items = _state.OrdersByUser.Values
+                .SelectMany(l => l)
+                .OrderByDescending(o => o.CreatedAtUtc)
+                .ToList();
+            return Task.FromResult<IReadOnlyList<Order>>(items);
+        }
+    }
 }
 
 public sealed class InMemoryAuditRepository : IAuditRepository
@@ -289,6 +378,19 @@ public sealed class InMemoryAuditRepository : IAuditRepository
             return Task.FromResult<IReadOnlyList<AuditLogEntry>>(list.ToList());
         }
     }
+
+    public Task<IReadOnlyList<AuditLogEntry>> ListAllAsync(int limit, CancellationToken ct)
+    {
+        lock (_state.Gate)
+        {
+            var items = _state.AuditByEntity.Values
+                .SelectMany(l => l)
+                .OrderByDescending(a => a.TimestampUtc)
+                .Take(limit)
+                .ToList();
+            return Task.FromResult<IReadOnlyList<AuditLogEntry>>(items);
+        }
+    }
 }
 
 public sealed class InMemoryIdempotencyStore : IIdempotencyStore
@@ -306,6 +408,113 @@ public sealed class InMemoryIdempotencyStore : IIdempotencyStore
     public Task SaveAsync(IdempotencyRecord record, CancellationToken ct)
     {
         _state.Idempotency[record.Id] = record;
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class InMemoryUserRepository : IUserRepository
+{
+    private readonly InMemoryStoreState _state;
+    public InMemoryUserRepository(InMemoryStoreState state) => _state = state;
+
+    public Task<AppUser?> GetByIdAsync(string id, CancellationToken ct)
+    {
+        lock (_state.Gate)
+        {
+            return Task.FromResult(_state.Users.TryGetValue(id, out var u) ? u : null);
+        }
+    }
+
+    public Task<AppUser?> GetByEmailAsync(string email, CancellationToken ct)
+    {
+        var lower = email.Trim().ToLowerInvariant();
+        lock (_state.Gate)
+        {
+            return Task.FromResult(_state.Users.Values.FirstOrDefault(u => u.EmailLower == lower));
+        }
+    }
+
+    public Task<AppUser> CreateAsync(AppUser user, CancellationToken ct)
+    {
+        lock (_state.Gate)
+        {
+            _state.Users[user.Id] = user;
+            return Task.FromResult(user);
+        }
+    }
+
+    public Task<AppUser> UpdateAsync(AppUser user, CancellationToken ct)
+    {
+        lock (_state.Gate)
+        {
+            _state.Users[user.Id] = user;
+            return Task.FromResult(user);
+        }
+    }
+
+    public Task<IReadOnlyList<AppUser>> ListAsync(CancellationToken ct)
+    {
+        lock (_state.Gate)
+        {
+            return Task.FromResult<IReadOnlyList<AppUser>>(_state.Users.Values.ToList());
+        }
+    }
+}
+
+public sealed class InMemoryFranchiseRepository : IFranchiseRepository
+{
+    private readonly InMemoryStoreState _state;
+    public InMemoryFranchiseRepository(InMemoryStoreState state) => _state = state;
+
+    public Task<Franchise?> GetByIdAsync(string id, CancellationToken ct)
+    {
+        lock (_state.Gate)
+        {
+            return Task.FromResult(_state.Franchises.TryGetValue(id, out var f) ? f : null);
+        }
+    }
+
+    public Task<IReadOnlyList<Franchise>> ListAsync(CancellationToken ct)
+    {
+        lock (_state.Gate)
+        {
+            return Task.FromResult<IReadOnlyList<Franchise>>(_state.Franchises.Values.OrderBy(f => f.Name).ToList());
+        }
+    }
+
+    public Task<Franchise> CreateAsync(Franchise franchise, CancellationToken ct)
+    {
+        lock (_state.Gate)
+        {
+            _state.Franchises[franchise.Id] = franchise;
+            return Task.FromResult(franchise);
+        }
+    }
+
+    public Task<Franchise> UpdateAsync(Franchise franchise, CancellationToken ct)
+    {
+        lock (_state.Gate)
+        {
+            _state.Franchises[franchise.Id] = franchise;
+            return Task.FromResult(franchise);
+        }
+    }
+}
+
+public sealed class InMemoryCheckoutSagaRepository : ICheckoutSagaRepository
+{
+    private readonly InMemoryStoreState _state;
+    public InMemoryCheckoutSagaRepository(InMemoryStoreState state) => _state = state;
+
+    public Task<CheckoutSaga?> GetAsync(string userId, string orderId, CancellationToken ct)
+    {
+        _state.Sagas.TryGetValue($"{userId}:{orderId}", out var saga);
+        return Task.FromResult(saga);
+    }
+
+    public Task SaveAsync(CheckoutSaga saga, CancellationToken ct)
+    {
+        _state.Sagas[saga.Id] = saga;
         return Task.CompletedTask;
     }
 }

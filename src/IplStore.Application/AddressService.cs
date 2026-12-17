@@ -1,0 +1,73 @@
+using IplStore.Domain;
+
+namespace IplStore.Application;
+
+public sealed class AddressService
+{
+    private readonly IUserRepository _users;
+
+    public AddressService(IUserRepository users)
+    {
+        _users = users;
+    }
+
+    public async Task<IReadOnlyList<DeliveryAddressDto>> ListAsync(string userId, CancellationToken ct)
+    {
+        var user = await _users.GetByIdAsync(userId, ct)
+            ?? throw new ResourceNotFoundException("User", userId);
+        return user.Addresses.Select(ToDto).ToList();
+    }
+
+    public async Task<DeliveryAddressDto> AddAsync(string userId, AddAddressRequest request, CancellationToken ct)
+    {
+        var user = await _users.GetByIdAsync(userId, ct)
+            ?? throw new ResourceNotFoundException("User", userId);
+
+        var address = new DeliveryAddress
+        {
+            Id = $"addr-{Guid.NewGuid():N}"[..16],
+            Label = string.IsNullOrWhiteSpace(request.Label) ? (request.IsLiveLocation ? "Live Location" : "Home") : request.Label.Trim(),
+            RecipientName = request.RecipientName.Trim(),
+            Phone = request.Phone.Trim(),
+            Line1 = request.Line1.Trim(),
+            City = request.City.Trim(),
+            State = request.State.Trim(),
+            PostalCode = request.PostalCode.Trim(),
+            Country = string.IsNullOrWhiteSpace(request.Country) ? "India" : request.Country.Trim(),
+            Latitude = request.Latitude,
+            Longitude = request.Longitude,
+            IsLiveLocation = request.IsLiveLocation,
+            IsDefault = request.IsDefault || user.Addresses.Count == 0
+        };
+
+        address.Validate();
+
+        if (address.IsDefault)
+        {
+            foreach (var existing in user.Addresses) existing.IsDefault = false;
+        }
+
+        user.Addresses.Add(address);
+        await _users.UpdateAsync(user, ct);
+        return ToDto(address);
+    }
+
+    public async Task DeleteAsync(string userId, string addressId, CancellationToken ct)
+    {
+        var user = await _users.GetByIdAsync(userId, ct)
+            ?? throw new ResourceNotFoundException("User", userId);
+
+        var removed = user.Addresses.RemoveAll(a => a.Id == addressId);
+        if (removed == 0)
+            throw new ResourceNotFoundException("DeliveryAddress", addressId);
+
+        if (user.Addresses.Count > 0 && !user.Addresses.Any(a => a.IsDefault))
+            user.Addresses[0].IsDefault = true;
+
+        await _users.UpdateAsync(user, ct);
+    }
+
+    public static DeliveryAddressDto ToDto(DeliveryAddress a) => new(
+        a.Id, a.Label, a.RecipientName, a.Phone, a.Line1, a.City, a.State, a.PostalCode, a.Country,
+        a.Latitude, a.Longitude, a.IsLiveLocation, a.IsDefault);
+}

@@ -1,17 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiClient, IplStoreApiClient } from './api/client';
+import type { UserDto } from './api/types';
 import { ProductListPage } from './pages/ProductListPage';
 import { ProductDetailPage } from './pages/ProductDetailPage';
 import { CartPage } from './pages/CartPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { OrderHistoryPage } from './pages/OrderHistoryPage';
+import { AuthPage } from './pages/AuthPage';
+import { FranchisePortalPage } from './pages/FranchisePortalPage';
+import { SuperAdminPage } from './pages/SuperAdminPage';
 
 type View =
   | { name: 'catalogue' }
   | { name: 'detail'; productId: string }
   | { name: 'cart' }
   | { name: 'checkout' }
-  | { name: 'orders' };
+  | { name: 'orders' }
+  | { name: 'auth' }
+  | { name: 'franchise' }
+  | { name: 'superadmin' };
 
 interface AppProps {
   client?: IplStoreApiClient;
@@ -19,7 +26,7 @@ interface AppProps {
 
 export function App({ client = apiClient }: AppProps) {
   const [view, setView] = useState<View>({ name: 'catalogue' });
-  const [userId, setUserId] = useState<string>(() => client.getUserId());
+  const [currentUser, setCurrentUser] = useState<UserDto | null>(() => client.getCurrentUser());
   const [cartCount, setCartCount] = useState<number>(0);
 
   const refreshCartCount = useCallback(async () => {
@@ -33,11 +40,23 @@ export function App({ client = apiClient }: AppProps) {
 
   useEffect(() => {
     void refreshCartCount();
-  }, [refreshCartCount, userId]);
+  }, [refreshCartCount, currentUser]);
 
-  const handleUserChange = (newUser: string) => {
-    client.setUserId(newUser);
-    setUserId(newUser);
+  const handleAuthenticated = (user: UserDto) => {
+    setCurrentUser(user);
+    void refreshCartCount();
+    if (user.role === 'FranchiseAdmin') {
+      setView({ name: 'franchise' });
+    } else if (user.role === 'SuperAdmin') {
+      setView({ name: 'superadmin' });
+    } else {
+      setView({ name: 'catalogue' });
+    }
+  };
+
+  const handleLogout = () => {
+    client.logout();
+    setCurrentUser(null);
     setView({ name: 'catalogue' });
   };
 
@@ -63,25 +82,54 @@ export function App({ client = apiClient }: AppProps) {
           >
             Cart ({cartCount})
           </button>
-          <button
-            type="button"
-            className={view.name === 'orders' ? 'nav-btn active' : 'nav-btn'}
-            onClick={() => setView({ name: 'orders' })}
-          >
-            Orders
-          </button>
+          {currentUser ? (
+            <button
+              type="button"
+              className={view.name === 'orders' ? 'nav-btn active' : 'nav-btn'}
+              onClick={() => setView({ name: 'orders' })}
+            >
+              Orders
+            </button>
+          ) : null}
+          {currentUser && (currentUser.role === 'FranchiseAdmin' || currentUser.role === 'SuperAdmin') ? (
+            <button
+              type="button"
+              className={view.name === 'franchise' ? 'nav-btn active' : 'nav-btn'}
+              onClick={() => setView({ name: 'franchise' })}
+            >
+              Franchise Portal
+            </button>
+          ) : null}
+          {currentUser?.role === 'SuperAdmin' ? (
+            <button
+              type="button"
+              className={view.name === 'superadmin' ? 'nav-btn active' : 'nav-btn'}
+              onClick={() => setView({ name: 'superadmin' })}
+            >
+              Super Admin
+            </button>
+          ) : null}
         </nav>
 
         <div className="user-switcher">
-          <label htmlFor="active-shopper">Shopper</label>
-          <select
-            id="active-shopper"
-            value={userId}
-            onChange={(e) => handleUserChange(e.target.value)}
-          >
-            <option value="asha">Asha</option>
-            <option value="ravi">Ravi</option>
-          </select>
+          {currentUser ? (
+            <>
+              <span className="badge">
+                {currentUser.fullName} ({currentUser.role})
+              </span>
+              <button type="button" className="btn btn-secondary" onClick={handleLogout}>
+                Logout
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className={view.name === 'auth' ? 'nav-btn active' : 'btn btn-primary'}
+              onClick={() => setView({ name: 'auth' })}
+            >
+              Login / Sign Up
+            </button>
+          )}
         </div>
       </header>
 
@@ -114,11 +162,18 @@ export function App({ client = apiClient }: AppProps) {
           <CheckoutPage
             client={client}
             onOrderConfirmed={() => void refreshCartCount()}
+            onAuthenticated={(u) => {
+              setCurrentUser(u);
+              void refreshCartCount();
+            }}
             onBackToCart={() => setView({ name: 'cart' })}
           />
         ) : null}
 
         {view.name === 'orders' ? <OrderHistoryPage client={client} /> : null}
+        {view.name === 'auth' ? <AuthPage client={client} onAuthenticated={handleAuthenticated} /> : null}
+        {view.name === 'franchise' ? <FranchisePortalPage client={client} /> : null}
+        {view.name === 'superadmin' ? <SuperAdminPage client={client} /> : null}
       </main>
     </div>
   );

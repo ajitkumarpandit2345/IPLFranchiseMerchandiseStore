@@ -6,7 +6,7 @@ import { ApiError, IplStoreApiClient } from '../src/api/client';
 import { ProductDetailPage } from '../src/pages/ProductDetailPage';
 import { CartPage } from '../src/pages/CartPage';
 import { CheckoutPage } from '../src/pages/CheckoutPage';
-import type { CartDto, OrderDto, ProductDto } from '../src/api/types';
+import type { CartDto, DeliveryAddressDto, OrderDto, PaymentIntentDto, ProductDto } from '../src/api/types';
 
 function makeProduct(overrides: Partial<ProductDto> = {}): ProductDto {
   return {
@@ -53,9 +53,9 @@ function makeCart(overrides: Partial<CartDto> = {}): CartDto {
   };
 }
 
-describe('Frontend flows, validation, concurrency/retry safety, and accessibility', () => {
+describe('Frontend v2 flows, validation, auth gate, retry safety, and accessibility', () => {
   it('shows validation error when quantity exceeds 10 and passes axe accessibility check', async () => {
-    const client = new IplStoreApiClient('', 'asha');
+    const client = new IplStoreApiClient('', 'g-1');
     vi.spyOn(client, 'getProduct').mockResolvedValue(makeProduct());
     const setCartSpy = vi.spyOn(client, 'setCartItem');
 
@@ -82,7 +82,7 @@ describe('Frontend flows, validation, concurrency/retry safety, and accessibilit
   });
 
   it('flags price changes in CartPage and allows accepting the new total', async () => {
-    const client = new IplStoreApiClient('', 'asha');
+    const client = new IplStoreApiClient('', 'g-1');
     const staleCart = makeCart({
       hasPriceChanges: true,
       canCheckout: false,
@@ -124,9 +124,49 @@ describe('Frontend flows, validation, concurrency/retry safety, and accessibilit
     expect(screen.getByRole('button', { name: /Proceed to checkout/i })).toBeEnabled();
   });
 
-  it('prevents double-submit on CheckoutPage and reuses the same orderId on retry after error', async () => {
-    const client = new IplStoreApiClient('', 'asha');
-    vi.spyOn(client, 'getCart').mockResolvedValue(makeCart());
+  it('gates unauthenticated CheckoutPage behind Login/SignUp and reuses orderId on retry when authenticated', async () => {
+    const unauthClient = new IplStoreApiClient('', 'g-1');
+    unauthClient.setSession(null);
+
+    const { unmount } = render(
+      <CheckoutPage
+        client={unauthClient}
+        onOrderConfirmed={() => {}}
+        onAuthenticated={() => {}}
+        onBackToCart={() => {}}
+      />
+    );
+    expect(await screen.findByText(/Sign in or Create an Account to Checkout/i)).toBeInTheDocument();
+    unmount();
+
+    const authedClient = new IplStoreApiClient('', 'g-1');
+    authedClient.setSession({
+      accessToken: 'jwt-token',
+      expiresAtUtc: '2026-12-17T00:00:00Z',
+      user: { id: 'asha', email: 'asha@iplstore.in', fullName: 'Asha', role: 'Shopper', tenantId: null, isActive: true },
+    });
+
+    const addr: DeliveryAddressDto = {
+      id: 'addr-1',
+      label: 'Home',
+      recipientName: 'Asha',
+      phone: '+91-9876543210',
+      line1: '42 Marine Drive',
+      city: 'Mumbai',
+      state: 'Maharashtra',
+      postalCode: '400020',
+      country: 'India',
+      isLiveLocation: false,
+      isDefault: true,
+    };
+
+    const intent: PaymentIntentDto = {
+      paymentIntentId: 'pi_1',
+      orderId: 'ord-1',
+      amountInr: 1097.0,
+      signature: 'sig_1',
+      expiresAtUtc: '2026-12-17T00:00:00Z',
+    };
 
     const orderResult: OrderDto = {
       orderId: 'ord-1',
@@ -139,27 +179,36 @@ describe('Frontend flows, validation, concurrency/retry safety, and accessibilit
       status: 'Confirmed',
     };
 
+    vi.spyOn(authedClient, 'getCart').mockResolvedValue(makeCart());
+    vi.spyOn(authedClient, 'getAddresses').mockResolvedValue([addr]);
+    vi.spyOn(authedClient, 'createPaymentIntent').mockResolvedValue(intent);
     const checkoutSpy = vi
-      .spyOn(client, 'checkout')
+      .spyOn(authedClient, 'checkout')
       .mockRejectedValueOnce(new ApiError(503, { status: 503, detail: 'Temporary error' }))
       .mockResolvedValueOnce(orderResult);
 
-    render(<CheckoutPage client={client} onOrderConfirmed={() => {}} onBackToCart={() => {}} />);
+    render(
+      <CheckoutPage
+        client={authedClient}
+        onOrderConfirmed={() => {}}
+        onAuthenticated={() => {}}
+        onBackToCart={() => {}}
+      />
+    );
 
-    const placeBtn = await screen.findByRole('button', { name: /Place order/i });
+    const placeBtn = await screen.findByRole('button', { name: /Pay & Place Secured Order/i });
     await userEvent.click(placeBtn);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/Temporary error/i);
-    const retryBtn = screen.getByRole('button', { name: /Retry/i });
-    await userEvent.click(retryBtn);
+    await userEvent.click(screen.getByRole('button', { name: /Retry/i }));
 
-    expect(await screen.findByText(/Order Confirmed!/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Secured Order Confirmed!/i)).toBeInTheDocument();
     expect(checkoutSpy).toHaveBeenCalledTimes(2);
     expect(checkoutSpy.mock.calls[0][0]).toBe(checkoutSpy.mock.calls[1][0]);
   });
 
   it('allows clearing quantity input with Backspace without snapping to 0 and accepts 1 to 10', async () => {
-    const client = new IplStoreApiClient('', 'asha');
+    const client = new IplStoreApiClient('', 'g-1');
     vi.spyOn(client, 'getProduct').mockResolvedValue(makeProduct());
     const setCartSpy = vi.spyOn(client, 'setCartItem').mockResolvedValue(makeCart());
 

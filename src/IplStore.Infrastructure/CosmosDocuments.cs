@@ -6,6 +6,7 @@ namespace IplStore.Infrastructure;
 internal sealed class ProductDocument
 {
     [JsonProperty("id")] public string Id { get; set; } = string.Empty;
+    [JsonProperty("tenantId")] public string TenantId { get; set; } = string.Empty;
     [JsonProperty("name")] public string Name { get; set; } = string.Empty;
     [JsonProperty("nameLower")] public string NameLower { get; set; } = string.Empty;
     [JsonProperty("type")] public string Type { get; set; } = string.Empty;
@@ -15,12 +16,15 @@ internal sealed class ProductDocument
     [JsonProperty("stockQuantity")] public int StockQuantity { get; set; }
     [JsonProperty("isLimitedEdition")] public bool IsLimitedEdition { get; set; }
     [JsonProperty("editionSize")] public int? EditionSize { get; set; }
+    [JsonProperty("isDeleted")] public bool IsDeleted { get; set; }
+    [JsonProperty("createdBy")] public string CreatedBy { get; set; } = "system";
     [JsonProperty("updatedAtUtc")] public DateTimeOffset UpdatedAtUtc { get; set; }
     [JsonProperty("_etag")] public string? ETag { get; set; }
 
     public Product ToDomain() => new()
     {
         Id = Id,
+        TenantId = TenantId,
         Name = Name,
         NameLower = NameLower,
         Type = Enum.Parse<ProductType>(Type, ignoreCase: true),
@@ -30,6 +34,8 @@ internal sealed class ProductDocument
         StockQuantity = StockQuantity,
         IsLimitedEdition = IsLimitedEdition,
         EditionSize = EditionSize,
+        IsDeleted = IsDeleted,
+        CreatedBy = CreatedBy,
         UpdatedAtUtc = UpdatedAtUtc,
         ETag = ETag ?? string.Empty
     };
@@ -37,6 +43,7 @@ internal sealed class ProductDocument
     public static ProductDocument FromDomain(Product p) => new()
     {
         Id = p.Id,
+        TenantId = p.TenantId,
         Name = p.Name,
         NameLower = p.Name.ToLowerInvariant(),
         Type = p.Type.ToString(),
@@ -46,6 +53,8 @@ internal sealed class ProductDocument
         StockQuantity = p.StockQuantity,
         IsLimitedEdition = p.IsLimitedEdition,
         EditionSize = p.EditionSize,
+        IsDeleted = p.IsDeleted,
+        CreatedBy = p.CreatedBy,
         UpdatedAtUtc = p.UpdatedAtUtc
     };
 }
@@ -88,7 +97,10 @@ internal sealed class OrderDocument
     [JsonProperty("id")] public string Id { get; set; } = string.Empty;
     [JsonProperty("orderId")] public string OrderId { get; set; } = string.Empty;
     [JsonProperty("userId")] public string UserId { get; set; } = string.Empty;
+    [JsonProperty("tenantIds")] public List<string> TenantIds { get; set; } = [];
     [JsonProperty("lines")] public List<OrderLine> Lines { get; set; } = [];
+    [JsonProperty("shippingAddress")] public DeliveryAddress? ShippingAddress { get; set; }
+    [JsonProperty("payment")] public PaymentSummary? Payment { get; set; }
     [JsonProperty("subtotalInr")] public decimal SubtotalInr { get; set; }
     [JsonProperty("shippingInr")] public decimal ShippingInr { get; set; }
     [JsonProperty("totalInr")] public decimal TotalInr { get; set; }
@@ -100,7 +112,10 @@ internal sealed class OrderDocument
         Id = Id,
         OrderId = OrderId,
         UserId = UserId,
+        TenantIds = TenantIds,
         Lines = Lines,
+        ShippingAddress = ShippingAddress,
+        Payment = Payment,
         SubtotalInr = SubtotalInr,
         ShippingInr = ShippingInr,
         TotalInr = TotalInr,
@@ -113,7 +128,10 @@ internal sealed class OrderDocument
         Id = o.Id,
         OrderId = o.OrderId,
         UserId = o.UserId,
+        TenantIds = o.TenantIds,
         Lines = o.Lines,
+        ShippingAddress = o.ShippingAddress,
+        Payment = o.Payment,
         SubtotalInr = o.SubtotalInr,
         ShippingInr = o.ShippingInr,
         TotalInr = o.TotalInr,
@@ -125,6 +143,7 @@ internal sealed class OrderDocument
 internal sealed class AuditDocument
 {
     [JsonProperty("id")] public string Id { get; set; } = string.Empty;
+    [JsonProperty("tenantId")] public string TenantId { get; set; } = string.Empty;
     [JsonProperty("entityId")] public string EntityId { get; set; } = string.Empty;
     [JsonProperty("entityType")] public string EntityType { get; set; } = string.Empty;
     [JsonProperty("actor")] public string Actor { get; set; } = string.Empty;
@@ -138,6 +157,7 @@ internal sealed class AuditDocument
     public AuditLogEntry ToDomain() => new()
     {
         Id = Id,
+        TenantId = TenantId,
         EntityId = EntityId,
         EntityType = EntityType,
         Actor = Actor,
@@ -152,6 +172,7 @@ internal sealed class AuditDocument
     public static AuditDocument FromDomain(AuditLogEntry e) => new()
     {
         Id = e.Id,
+        TenantId = e.TenantId,
         EntityId = e.EntityId,
         EntityType = e.EntityType,
         Actor = e.Actor,
@@ -197,5 +218,104 @@ internal sealed class IdempotencyDocument
         ResponseJson = r.ResponseJson,
         CreatedAtUtc = r.CreatedAtUtc,
         Ttl = r.Ttl
+    };
+}
+
+internal sealed class FranchiseDocument
+{
+    [JsonProperty("id")] public string Id { get; set; } = string.Empty;
+    [JsonProperty("name")] public string Name { get; set; } = string.Empty;
+    [JsonProperty("slug")] public string Slug { get; set; } = string.Empty;
+    [JsonProperty("isActive")] public bool IsActive { get; set; } = true;
+    [JsonProperty("createdAtUtc")] public DateTimeOffset CreatedAtUtc { get; set; }
+
+    public Franchise ToDomain() => new()
+    {
+        Id = Id,
+        Name = Name,
+        Slug = Slug,
+        IsActive = IsActive,
+        CreatedAtUtc = CreatedAtUtc
+    };
+
+    public static FranchiseDocument FromDomain(Franchise f) => new()
+    {
+        Id = f.Id,
+        Name = f.Name,
+        Slug = f.Slug,
+        IsActive = f.IsActive,
+        CreatedAtUtc = f.CreatedAtUtc
+    };
+}
+
+internal sealed class UserDocument
+{
+    [JsonProperty("id")] public string Id { get; set; } = string.Empty;
+    [JsonProperty("email")] public string Email { get; set; } = string.Empty;
+    [JsonProperty("emailLower")] public string EmailLower { get; set; } = string.Empty;
+    [JsonProperty("fullName")] public string FullName { get; set; } = string.Empty;
+    [JsonProperty("passwordHash")] public string PasswordHash { get; set; } = string.Empty;
+    [JsonProperty("role")] public string Role { get; set; } = UserRole.Shopper.ToString();
+    [JsonProperty("tenantId")] public string? TenantId { get; set; }
+    [JsonProperty("isActive")] public bool IsActive { get; set; } = true;
+    [JsonProperty("addresses")] public List<DeliveryAddress> Addresses { get; set; } = [];
+    [JsonProperty("createdAtUtc")] public DateTimeOffset CreatedAtUtc { get; set; }
+
+    public AppUser ToDomain() => new()
+    {
+        Id = Id,
+        Email = Email,
+        EmailLower = EmailLower,
+        FullName = FullName,
+        PasswordHash = PasswordHash,
+        Role = Enum.Parse<UserRole>(Role, ignoreCase: true),
+        TenantId = TenantId,
+        IsActive = IsActive,
+        Addresses = Addresses,
+        CreatedAtUtc = CreatedAtUtc
+    };
+
+    public static UserDocument FromDomain(AppUser u) => new()
+    {
+        Id = u.Id,
+        Email = u.Email,
+        EmailLower = u.EmailLower,
+        FullName = u.FullName,
+        PasswordHash = u.PasswordHash,
+        Role = u.Role.ToString(),
+        TenantId = u.TenantId,
+        IsActive = u.IsActive,
+        Addresses = u.Addresses,
+        CreatedAtUtc = u.CreatedAtUtc
+    };
+}
+
+internal sealed class CheckoutSagaDocument
+{
+    [JsonProperty("id")] public string Id { get; set; } = string.Empty;
+    [JsonProperty("orderId")] public string OrderId { get; set; } = string.Empty;
+    [JsonProperty("userId")] public string UserId { get; set; } = string.Empty;
+    [JsonProperty("status")] public string Status { get; set; } = SagaStatus.Pending.ToString();
+    [JsonProperty("updatedAtUtc")] public DateTimeOffset UpdatedAtUtc { get; set; }
+    [JsonProperty("ttl")] public int Ttl { get; set; } = 86400;
+
+    public CheckoutSaga ToDomain() => new()
+    {
+        Id = Id,
+        OrderId = OrderId,
+        UserId = UserId,
+        Status = Enum.Parse<SagaStatus>(Status, ignoreCase: true),
+        UpdatedAtUtc = UpdatedAtUtc,
+        Ttl = Ttl
+    };
+
+    public static CheckoutSagaDocument FromDomain(CheckoutSaga s) => new()
+    {
+        Id = s.Id,
+        OrderId = s.OrderId,
+        UserId = s.UserId,
+        Status = s.Status.ToString(),
+        UpdatedAtUtc = s.UpdatedAtUtc,
+        Ttl = s.Ttl
     };
 }

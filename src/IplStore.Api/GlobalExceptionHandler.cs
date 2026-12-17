@@ -54,6 +54,22 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
                 Type = "https://httpstatuses.com/412",
                 Extensions = { ["correlationId"] = correlationId }
             },
+            UnauthorizedException ex => new ProblemDetails
+            {
+                Status = StatusCodes.Status401Unauthorized,
+                Title = "Unauthorized",
+                Detail = ex.Message,
+                Type = "https://httpstatuses.com/401",
+                Extensions = { ["correlationId"] = correlationId }
+            },
+            ForbiddenAccessException ex => new ProblemDetails
+            {
+                Status = StatusCodes.Status403Forbidden,
+                Title = "Forbidden",
+                Detail = ex.Message,
+                Type = "https://httpstatuses.com/403",
+                Extensions = { ["correlationId"] = correlationId }
+            },
             _ => new ProblemDetails
             {
                 Status = StatusCodes.Status500InternalServerError,

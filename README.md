@@ -58,7 +58,30 @@ Covers typed API client contracts, validation errors, price-change acceptance, d
 
 ---
 
-## Key API Endpoints (`/api/v1`)
+## Version 2 (v2) Multi-Franchisee Features
+See [DESIGN_v2.md](DESIGN_v2.md) for the full v2 architecture.
+
+### Demo Accounts (Seeded Automatically)
+| Role | Email | Password | Scope |
+| :--- | :--- | :--- | :--- |
+| **Super Admin** | `superadmin@iplstore.in` | `Super@123` | All franchises, users, orders, audit logs |
+| **MI Franchise Admin** | `mi.admin@iplstore.in` | `Franchise@123` | Mumbai Indians (`mi`) products & orders |
+| **CSK Franchise Admin** | `csk.admin@iplstore.in` | `Franchise@123` | Chennai Super Kings (`csk`) products & orders |
+| **Shopper (Asha)** | `asha@iplstore.in` | `Shopper@123` | Saved address + checkout |
+| **Shopper (Ravi)** | `ravi@iplstore.in` | `Shopper@123` | Saved address + checkout |
+
+### Key v2 API Endpoints (`/api/v2`)
+- `POST /api/v2/auth/signup`, `POST /api/v2/auth/login`, `GET /api/v2/auth/me` — JWT auth with automatic guest-cart merge (`X-Guest-Id`)
+- `GET /api/v2/products` — Public catalogue sorted **ascending by price** (`priceInr ASC`)
+- `GET/PUT/DELETE/POST /api/v2/cart/*` — Guest (`X-Guest-Id`) & authenticated shopper cart
+- `GET/POST/DELETE /api/v2/me/addresses` — Saved, live GPS, and custom Indian PIN-validated delivery addresses
+- `POST /api/v2/payment-intent` & `POST /api/v2/checkout` — Secured checkout with HMAC payment verification & Saga rollback
+- `GET/POST/PUT/DELETE /api/v2/franchise/products`, `GET /api/v2/franchise/orders` — Tenant-isolated Franchisee Portal
+- `GET/POST/PATCH /api/v2/admin/franchises`, `/api/v2/admin/users`, `/api/v2/admin/orders`, `/api/v2/admin/audit` — Super Admin Console
+
+---
+
+## Key v1 API Endpoints (`/api/v1`)
 - `GET /api/v1/products?q=&type=&franchise=&pageSize=&continuationToken=` — Paged search & listing
 - `GET /api/v1/products/{id}` — Product details + `ETag` header
 - `PATCH /api/v1/admin/products/{id}` — Optimistic-concurrency price/stock update (`X-Role: admin`, `If-Match`)

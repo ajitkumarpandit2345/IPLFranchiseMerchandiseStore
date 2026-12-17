@@ -1,8 +1,17 @@
 namespace IplStore.Domain;
 
+public sealed class PaymentSummary
+{
+    public string PaymentIntentId { get; set; } = string.Empty;
+    public string Method { get; set; } = "SecuredToken";
+    public string Status { get; set; } = "Verified";
+    public DateTimeOffset VerifiedAtUtc { get; set; }
+}
+
 public sealed class OrderLine
 {
     public string ProductId { get; set; } = string.Empty;
+    public string TenantId { get; set; } = string.Empty;
     public string ProductName { get; set; } = string.Empty;
     public decimal UnitPriceInr { get; set; }
     public int Quantity { get; set; }
@@ -14,7 +23,10 @@ public sealed class Order
     public string Id { get; set; } = string.Empty;
     public string OrderId { get; set; } = string.Empty;
     public string UserId { get; set; } = string.Empty;
+    public List<string> TenantIds { get; set; } = [];
     public List<OrderLine> Lines { get; set; } = [];
+    public DeliveryAddress? ShippingAddress { get; set; }
+    public PaymentSummary? Payment { get; set; }
     public decimal SubtotalInr { get; set; }
     public decimal ShippingInr { get; set; }
     public decimal TotalInr { get; set; }
@@ -22,9 +34,30 @@ public sealed class Order
     public OrderStatus Status { get; set; } = OrderStatus.Confirmed;
 }
 
+public enum SagaStatus
+{
+    Pending,
+    StockReserved,
+    PaymentVerified,
+    Completed,
+    Compensating,
+    Failed
+}
+
+public sealed class CheckoutSaga
+{
+    public string Id { get; set; } = string.Empty;
+    public string OrderId { get; set; } = string.Empty;
+    public string UserId { get; set; } = string.Empty;
+    public SagaStatus Status { get; set; } = SagaStatus.Pending;
+    public DateTimeOffset UpdatedAtUtc { get; set; }
+    public int Ttl { get; set; } = 86400;
+}
+
 public sealed class AuditLogEntry
 {
     public string Id { get; set; } = string.Empty;
+    public string TenantId { get; set; } = string.Empty;
     public string EntityId { get; set; } = string.Empty;
     public string EntityType { get; set; } = string.Empty;
     public string Actor { get; set; } = string.Empty;

@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Security.Claims;
+using IplStore.Domain;
 
 namespace IplStore.Api;
 
@@ -53,5 +55,31 @@ public static class HttpContextUserExtensions
     {
         var role = context.Request.Headers["X-Role"].FirstOrDefault();
         return string.Equals(role, "admin", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static string GetAuthenticatedUserId(this HttpContext context)
+    {
+        var id = context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.User.FindFirstValue("sub");
+        if (string.IsNullOrWhiteSpace(id))
+            throw new UnauthorizedException("Authentication is required.");
+        return id;
+    }
+
+    public static string GetAuthenticatedRole(this HttpContext context) =>
+        context.User.FindFirstValue(ClaimTypes.Role) ?? nameof(UserRole.Shopper);
+
+    public static string? GetAuthenticatedTenantId(this HttpContext context) =>
+        context.User.FindFirstValue("tenant_id");
+
+    public static string GetV2CartOwnerKey(this HttpContext context)
+    {
+        if (context.User.Identity?.IsAuthenticated == true)
+            return context.GetAuthenticatedUserId();
+
+        var guestId = context.Request.Headers["X-Guest-Id"].FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(guestId))
+            throw new DomainValidationException("X-Guest-Id", "X-Guest-Id header is required for guest cart operations.");
+
+        return $"guest:{guestId.Trim()}";
     }
 }

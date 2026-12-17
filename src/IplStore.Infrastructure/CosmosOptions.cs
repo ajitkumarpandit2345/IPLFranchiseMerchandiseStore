@@ -18,4 +18,7 @@ public static class CosmosContainers
     public const string Carts = "carts";
     public const string Idempotency = "idempotency";
     public const string Orders = "orders";
+    public const string Franchises = "franchises";
+    public const string Users = "users";
+    public const string CheckoutSagas = "checkoutSagas";
 }

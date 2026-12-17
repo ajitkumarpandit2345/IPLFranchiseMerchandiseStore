@@ -165,7 +165,7 @@ export function ProductListPage({ client, onSelectProduct }: ProductListPageProp
         <>
           <p className="meta" aria-live="polite">
             Showing {data.items.length} item(s)
-            {data.totalCount !== null ? ` of ${data.totalCount} total` : ''}
+            {data.totalCount !== null ? ` of ${data.totalCount} total` : ''} · Sorted by price: low to high
           </p>
 
           {data.items.length === 0 ? (

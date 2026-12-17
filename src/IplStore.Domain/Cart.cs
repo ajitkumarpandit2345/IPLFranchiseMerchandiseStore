@@ -105,4 +105,41 @@ public sealed class Cart
         Items.Clear();
         UpdatedAtUtc = nowUtc;
     }
+
+    public void MergeFrom(Cart guestCart, IReadOnlyDictionary<string, Product> liveProducts, DateTimeOffset nowUtc)
+    {
+        foreach (var guestItem in guestCart.Items)
+        {
+            if (!liveProducts.TryGetValue(guestItem.ProductId, out var product) || product.IsDeleted || product.StockQuantity <= 0)
+            {
+                continue;
+            }
+
+            var existing = Items.FirstOrDefault(x => x.ProductId == guestItem.ProductId);
+            var combined = (existing?.Quantity ?? 0) + guestItem.Quantity;
+            var capped = Math.Min(combined, Math.Min(MaxQuantityPerLine, product.StockQuantity));
+            if (capped < MinQuantityPerLine) continue;
+
+            if (existing is null)
+            {
+                Items.Add(new CartItem
+                {
+                    ProductId = product.Id,
+                    ProductName = product.Name,
+                    UnitPriceAtAdd = product.PriceInr,
+                    Quantity = capped,
+                    PriceAccepted = true
+                });
+            }
+            else
+            {
+                existing.ProductName = product.Name;
+                existing.UnitPriceAtAdd = product.PriceInr;
+                existing.Quantity = capped;
+                existing.PriceAccepted = true;
+            }
+        }
+
+        UpdatedAtUtc = nowUtc;
+    }
 }

@@ -3,6 +3,7 @@ namespace IplStore.Domain;
 public sealed class Product
 {
     public string Id { get; set; } = string.Empty;
+    public string TenantId { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string NameLower { get; set; } = string.Empty;
     public ProductType Type { get; set; }
@@ -12,6 +13,8 @@ public sealed class Product
     public int StockQuantity { get; set; }
     public bool IsLimitedEdition { get; set; }
     public int? EditionSize { get; set; }
+    public bool IsDeleted { get; set; }
+    public string CreatedBy { get; set; } = "system";
     public DateTimeOffset UpdatedAtUtc { get; set; }
     public string ETag { get; set; } = string.Empty;
 
