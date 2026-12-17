@@ -120,8 +120,11 @@ export function AuthPage({ client, onAuthenticated, title = 'Account Access' }: 
 
       <div className="muted" style={{ marginTop: '1rem' }}>
         <strong>Demo accounts:</strong>{' '}
-        <button type="button" className="btn btn-secondary" onClick={() => quickFill('asha@iplstore.in', 'Shopper@123')}>
-          Shopper (Asha)
+        <button type="button" className="btn btn-secondary" onClick={() => quickFill('ajit.pandit@iplstore.in', 'Shopper@123')}>
+          Shopper (Ajit Pandit)
+        </button>{' '}
+        <button type="button" className="btn btn-secondary" onClick={() => quickFill('keshav.pandit@iplstore.in', 'Shopper@123')}>
+          Shopper (Keshav Pandit)
         </button>{' '}
         <button type="button" className="btn btn-secondary" onClick={() => quickFill('mi.admin@iplstore.in', 'Franchise@123')}>
           MI Franchisee

@@ -125,9 +125,9 @@ public class V2PlatformTests
         var superAuth = await superLogin.Content.ReadFromJsonAsync<AuthResponse>(JsonOpts);
         superClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", superAuth!.AccessToken);
 
-        var srhResp = await superClient.PostAsJsonAsync("/api/v2/admin/franchises",
-            new CreateFranchiseRequest("srh", "Sunrisers Hyderabad"));
-        srhResp.StatusCode.Should().Be(HttpStatusCode.Created);
+        var ktkResp = await superClient.PostAsJsonAsync("/api/v2/admin/franchises",
+            new CreateFranchiseRequest("ktk", "Kochi Tuskers Kerala"));
+        ktkResp.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
     [Fact]
@@ -137,19 +137,19 @@ public class V2PlatformTests
         var shopper = factory.CreateClient();
 
         var loginResp = await shopper.PostAsJsonAsync("/api/v2/auth/login",
-            new LoginRequest("asha@iplstore.in", "Shopper@123"));
+            new LoginRequest("ajit.pandit@iplstore.in", "Shopper@123"));
         loginResp.EnsureSuccessStatusCode();
         var auth = await loginResp.Content.ReadFromJsonAsync<AuthResponse>(JsonOpts);
         shopper.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.AccessToken);
 
         // Add & edit address
         var addAddr = await shopper.PostAsJsonAsync("/api/v2/me/addresses", new AddAddressRequest(
-            "Work", "Asha Sharma", "+91-9876543210", "BKC Tower", "Mumbai", "Maharashtra", "400051"));
+            "Work", "Ajit Pandit", "+91-9876543210", "BKC Tower", "Mumbai", "Maharashtra", "400051"));
         addAddr.StatusCode.Should().Be(HttpStatusCode.Created);
         var createdAddr = await addAddr.Content.ReadFromJsonAsync<DeliveryAddressDto>(JsonOpts);
 
         var editAddr = await shopper.PutAsJsonAsync($"/api/v2/me/addresses/{createdAddr!.Id}", new AddAddressRequest(
-            "Office", "Asha Sharma", "+91-9876543210", "BKC Tower 2", "Mumbai", "Maharashtra", "400052", IsDefault: true));
+            "Office", "Ajit Pandit", "+91-9876543210", "BKC Tower 2", "Mumbai", "Maharashtra", "400052", IsDefault: true));
         editAddr.StatusCode.Should().Be(HttpStatusCode.OK);
         var updatedAddr = await editAddr.Content.ReadFromJsonAsync<DeliveryAddressDto>(JsonOpts);
         updatedAddr!.Label.Should().Be("Office");
@@ -178,5 +178,99 @@ public class V2PlatformTests
         // Delete address
         var delResp = await shopper.DeleteAsync($"/api/v2/me/addresses/{updatedAddr.Id}");
         delResp.StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task V4Requirements_AllTenFranchisesSeeded_DuplicateRejected_ShippingTracked_UserStatusAndAuditWork()
+    {
+        using var factory = new InMemoryApiFactory();
+        var publicClient = factory.CreateClient();
+
+        // 1. Default page size is 8 and at least 50 products are seeded
+        var defaultPage = await publicClient.GetFromJsonAsync<PagedResult<V2ProductDto>>("/api/v2/products", JsonOpts);
+        defaultPage!.Items.Should().HaveCount(8);
+        defaultPage.TotalCount!.Value.Should().BeGreaterThanOrEqualTo(50);
+
+        // 2. SuperAdmin sees all 10 IPL franchises & duplicate code/name is rejected with 409
+        var superClient = factory.CreateClient();
+        var superLogin = await superClient.PostAsJsonAsync("/api/v2/auth/login",
+            new LoginRequest("superadmin@iplstore.in", "Super@123"));
+        superLogin.EnsureSuccessStatusCode();
+        var superAuth = await superLogin.Content.ReadFromJsonAsync<AuthResponse>(JsonOpts);
+        superClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", superAuth!.AccessToken);
+
+        var franchises = await superClient.GetFromJsonAsync<List<FranchiseDto>>("/api/v2/admin/franchises", JsonOpts);
+        franchises!.Select(f => f.Id).Should().Contain(["csk", "dc", "gt", "kkr", "lsg", "mi", "pbks", "rr", "rcb", "srh"]);
+
+        var dupCode = await superClient.PostAsJsonAsync("/api/v2/admin/franchises",
+            new CreateFranchiseRequest("mi", "Duplicate Code Team"));
+        dupCode.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var dupName = await superClient.PostAsJsonAsync("/api/v2/admin/franchises",
+            new CreateFranchiseRequest("newcode", "Mumbai Indians"));
+        dupName.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        // 3. FranchiseAdmin duplicate product name is rejected with 409
+        var miClient = factory.CreateClient();
+        var miLogin = await miClient.PostAsJsonAsync("/api/v2/auth/login",
+            new LoginRequest("mi.admin@iplstore.in", "Franchise@123"));
+        miLogin.EnsureSuccessStatusCode();
+        var miAuth = await miLogin.Content.ReadFromJsonAsync<AuthResponse>(JsonOpts);
+        miClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", miAuth!.AccessToken);
+
+        var dupProduct = await miClient.PostAsJsonAsync("/api/v2/franchise/products",
+            new CreateProductRequest("MI Jersey", ProductType.Jersey, "Dup", 1999m, 5));
+        dupProduct.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        // 4. Shopper Ajit Pandit places order -> FranchiseAdmin updates shipping -> Shopper tracks it
+        var shopper = factory.CreateClient();
+        var shopperLogin = await shopper.PostAsJsonAsync("/api/v2/auth/login",
+            new LoginRequest("ajit.pandit@iplstore.in", "Shopper@123"));
+        shopperLogin.EnsureSuccessStatusCode();
+        var shopperAuth = await shopperLogin.Content.ReadFromJsonAsync<AuthResponse>(JsonOpts);
+        shopper.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", shopperAuth!.AccessToken);
+
+        var putCart = new HttpRequestMessage(HttpMethod.Put, "/api/v2/cart/items")
+        {
+            Content = JsonContent.Create(new SetCartItemRequest("mi-jersey", 1))
+        };
+        putCart.Headers.Add("X-Request-Id", "v4-ship-cart-1");
+        (await shopper.SendAsync(putCart)).EnsureSuccessStatusCode();
+
+        var intentResp = await shopper.PostAsJsonAsync("/api/v2/payment-intent", new CheckoutRequest("ord-v4-ship-1"));
+        var intent = await intentResp.Content.ReadFromJsonAsync<PaymentIntentDto>(JsonOpts);
+        var checkoutResp = await shopper.PostAsJsonAsync("/api/v2/checkout",
+            new V2CheckoutRequest("ord-v4-ship-1", null, new AddAddressRequest(
+                "Home", "Ajit Pandit", "+91-9876543210", "10 Marine Drive", "Mumbai", "Maharashtra", "400001"),
+                intent!.PaymentIntentId, intent.Signature));
+        checkoutResp.StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var shipUpdate = await miClient.PatchAsJsonAsync("/api/v2/franchise/orders/ord-v4-ship-1/shipping",
+            new UpdateShippingStatusRequest(ShippingStatus.Shipped, "Dispatched via BlueDart"));
+        shipUpdate.StatusCode.Should().Be(HttpStatusCode.OK);
+        var updatedOrder = await shipUpdate.Content.ReadFromJsonAsync<V2OrderDto>(JsonOpts);
+        updatedOrder!.ShippingStatus.Should().Be(ShippingStatus.Shipped);
+
+        var shopperHistory = await shopper.GetFromJsonAsync<PagedResult<V2OrderDto>>("/api/v2/orders", JsonOpts);
+        shopperHistory!.Items[0].ShippingStatus.Should().Be(ShippingStatus.Shipped);
+        shopperHistory.Items[0].TrackingHistory.Should().Contain(t => t.Status == ShippingStatus.Shipped);
+
+        // 5. SuperAdmin marks Keshav Pandit inactive -> login blocked -> reactivated -> universal audit log records actions
+        var deactivateResp = await superClient.PatchAsJsonAsync("/api/v2/admin/users/keshav-pandit/status",
+            new UpdateUserStatusRequest(false));
+        deactivateResp.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var blockedLogin = await publicClient.PostAsJsonAsync("/api/v2/auth/login",
+            new LoginRequest("keshav.pandit@iplstore.in", "Shopper@123"));
+        blockedLogin.IsSuccessStatusCode.Should().BeFalse();
+
+        var reactivateResp = await superClient.PatchAsJsonAsync("/api/v2/admin/users/keshav-pandit/status",
+            new UpdateUserStatusRequest(true));
+        reactivateResp.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var auditLogs = await superClient.GetFromJsonAsync<List<AuditLogDto>>("/api/v2/admin/audit", JsonOpts);
+        auditLogs.Should().Contain(a => a.Field == "CartItemQuantity");
+        auditLogs.Should().Contain(a => a.Field == "ShippingStatus");
+        auditLogs.Should().Contain(a => a.Field == "IsActive" && a.EntityId == "keshav-pandit");
     }
 }

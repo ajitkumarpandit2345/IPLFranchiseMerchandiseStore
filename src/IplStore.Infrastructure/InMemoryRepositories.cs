@@ -275,6 +275,19 @@ public sealed class InMemoryOrderRepository : IOrderRepository
         }
     }
 
+    public Task<Order> UpdateAsync(Order order, CancellationToken ct)
+    {
+        lock (_state.Gate)
+        {
+            if (_state.OrdersByUser.TryGetValue(order.UserId, out var list))
+            {
+                var idx = list.FindIndex(o => o.OrderId == order.OrderId);
+                if (idx >= 0) list[idx] = order;
+            }
+            return Task.FromResult(order);
+        }
+    }
+
     public Task<Order?> GetByOrderIdAsync(string userId, string orderId, CancellationToken ct)
     {
         lock (_state.Gate)
@@ -284,6 +297,14 @@ public sealed class InMemoryOrderRepository : IOrderRepository
                 return Task.FromResult<Order?>(null);
             }
             return Task.FromResult(list.FirstOrDefault(o => o.OrderId == orderId));
+        }
+    }
+
+    public Task<Order?> GetByIdGlobalAsync(string orderId, CancellationToken ct)
+    {
+        lock (_state.Gate)
+        {
+            return Task.FromResult(_state.OrdersByUser.Values.SelectMany(l => l).FirstOrDefault(o => o.OrderId == orderId));
         }
     }
 

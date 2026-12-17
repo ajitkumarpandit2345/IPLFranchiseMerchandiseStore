@@ -7,6 +7,7 @@ public sealed class AuthService
     private readonly IUserRepository _users;
     private readonly ICartRepository _carts;
     private readonly IProductRepository _products;
+    private readonly IAuditRepository _audit;
     private readonly IPasswordHasher _hasher;
     private readonly ITokenService _tokens;
     private readonly IClock _clock;
@@ -15,6 +16,7 @@ public sealed class AuthService
         IUserRepository users,
         ICartRepository carts,
         IProductRepository products,
+        IAuditRepository audit,
         IPasswordHasher hasher,
         ITokenService tokens,
         IClock clock)
@@ -22,6 +24,7 @@ public sealed class AuthService
         _users = users;
         _carts = carts;
         _products = products;
+        _audit = audit;
         _hasher = hasher;
         _tokens = tokens;
         _clock = clock;
@@ -57,6 +60,21 @@ public sealed class AuthService
         await _users.CreateAsync(user, ct);
         await MergeGuestCartAsync(request.GuestId, user.Id, now, ct);
 
+        await _audit.AppendAsync(new AuditLogEntry
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            TenantId = "platform",
+            EntityId = user.Id,
+            EntityType = "User",
+            Actor = user.Email,
+            TimestampUtc = now,
+            Field = "SignUp",
+            OldValue = string.Empty,
+            NewValue = user.Role.ToString(),
+            Reason = "user_signup",
+            CorrelationId = user.Id
+        }, ct);
+
         var (token, exp) = _tokens.CreateAccessToken(user);
         return new AuthResponse(token, exp, ToUserDto(user));
     }
@@ -74,7 +92,23 @@ public sealed class AuthService
         if (!user.IsActive)
             throw new ForbiddenAccessException("This account has been suspended.");
 
-        await MergeGuestCartAsync(request.GuestId, user.Id, _clock.UtcNow, ct);
+        var now = _clock.UtcNow;
+        await MergeGuestCartAsync(request.GuestId, user.Id, now, ct);
+
+        await _audit.AppendAsync(new AuditLogEntry
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            TenantId = user.TenantId ?? "platform",
+            EntityId = user.Id,
+            EntityType = "User",
+            Actor = user.Email,
+            TimestampUtc = now,
+            Field = "Login",
+            OldValue = string.Empty,
+            NewValue = user.Role.ToString(),
+            Reason = "user_login",
+            CorrelationId = user.Id
+        }, ct);
 
         var (token, exp) = _tokens.CreateAccessToken(user);
         return new AuthResponse(token, exp, ToUserDto(user));

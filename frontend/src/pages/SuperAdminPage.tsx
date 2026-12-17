@@ -186,6 +186,8 @@ export function SuperAdminPage({ client, onSelectProduct }: SuperAdminPageProps)
                 <th>Email</th>
                 <th>Role</th>
                 <th>Franchise</th>
+                <th>Status</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -195,6 +197,36 @@ export function SuperAdminPage({ client, onSelectProduct }: SuperAdminPageProps)
                   <td>{u.email}</td>
                   <td>{u.role}</td>
                   <td>{u.tenantId ?? '-'}</td>
+                  <td>
+                    <span className={u.isActive ? 'badge badge-success' : 'badge'}>
+                      {u.isActive ? 'Active' : 'Inactive'}
+                    </span>
+                  </td>
+                  <td>
+                    {u.role === 'Shopper' ? (
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={async () => {
+                          setError(null);
+                          setStatus(null);
+                          try {
+                            const updated = await client.updateUserStatus(u.id, !u.isActive);
+                            setUsers((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+                            setStatus(
+                              `${updated.fullName} marked ${updated.isActive ? 'Active' : 'Inactive'}.`
+                            );
+                          } catch (err) {
+                            setError(err);
+                          }
+                        }}
+                      >
+                        {u.isActive ? 'Mark Inactive' : 'Mark Active'}
+                      </button>
+                    ) : (
+                      <span className="muted">-</span>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

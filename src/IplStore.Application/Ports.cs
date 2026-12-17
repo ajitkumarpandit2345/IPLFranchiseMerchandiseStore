@@ -27,7 +27,9 @@ public interface ICartRepository
 public interface IOrderRepository
 {
     Task<Order> CreateAsync(Order order, CancellationToken ct);
+    Task<Order> UpdateAsync(Order order, CancellationToken ct);
     Task<Order?> GetByOrderIdAsync(string userId, string orderId, CancellationToken ct);
+    Task<Order?> GetByIdGlobalAsync(string orderId, CancellationToken ct);
     Task<PagedResult<Order>> ListByUserAsync(string userId, OrderHistoryQuery query, CancellationToken ct);
     Task<IReadOnlyList<Order>> ListByTenantAsync(string tenantId, CancellationToken ct);
     Task<IReadOnlyList<Order>> ListAllAsync(CancellationToken ct);

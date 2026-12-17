@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { IplStoreApiClient } from '../api/client';
 import type { UserDto } from '../api/types';
 import { AddressBook } from '../components/AddressBook';
@@ -10,14 +10,28 @@ interface ProfilePageProps {
 
 export function ProfilePage({ client }: ProfilePageProps) {
   const [user, setUser] = useState<UserDto | null>(() => client.getCurrentUser());
+  const [shoppers, setShoppers] = useState<UserDto[]>([]);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
+
+  const loadShoppers = useCallback(async (role?: string) => {
+    if (role !== 'SuperAdmin') return;
+    try {
+      const allUsers = await client.getAdminUsers();
+      setShoppers(allUsers.filter((u) => u.role === 'Shopper'));
+    } catch (err) {
+      setError(err);
+    }
+  }, [client]);
 
   useEffect(() => {
     let active = true;
     client
       .getMe()
       .then((u) => {
-        if (active) setUser(u);
+        if (!active) return;
+        setUser(u);
+        void loadShoppers(u.role);
       })
       .catch((err) => {
         if (active) setError(err);
@@ -25,7 +39,9 @@ export function ProfilePage({ client }: ProfilePageProps) {
     return () => {
       active = false;
     };
-  }, [client]);
+  }, [client, loadShoppers]);
+
+  const isOperator = user?.role === 'FranchiseAdmin' || user?.role === 'SuperAdmin';
 
   return (
     <section aria-labelledby="profile-heading">
@@ -62,10 +78,71 @@ export function ProfilePage({ client }: ProfilePageProps) {
         </div>
       ) : null}
 
-      <div className="card">
-        <h3 style={{ marginTop: 0 }}>Saved Delivery Addresses</h3>
-        <AddressBook client={client} />
-      </div>
+      {!isOperator ? (
+        <div className="card">
+          <h3 style={{ marginTop: 0 }}>Saved Delivery Addresses</h3>
+          <AddressBook client={client} />
+        </div>
+      ) : null}
+
+      {user?.role === 'SuperAdmin' ? (
+        <div className="card">
+          <h3 style={{ marginTop: 0 }}>Platform Super User — Registered Shoppers</h3>
+          {statusMessage ? (
+            <p role="status" className="alert alert-success">
+              {statusMessage}
+            </p>
+          ) : null}
+          {shoppers.length === 0 ? (
+            <p className="muted">No registered shoppers found.</p>
+          ) : (
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shoppers.map((s) => (
+                  <tr key={s.id}>
+                    <td>{s.fullName}</td>
+                    <td>{s.email}</td>
+                    <td>
+                      <span className={s.isActive ? 'badge badge-success' : 'badge'}>
+                        {s.isActive ? 'Active' : 'Inactive'}
+                      </span>
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={async () => {
+                          setError(null);
+                          setStatusMessage(null);
+                          try {
+                            const updated = await client.updateUserStatus(s.id, !s.isActive);
+                            setShoppers((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+                            setStatusMessage(
+                              `${updated.fullName} marked ${updated.isActive ? 'Active' : 'Inactive'}.`
+                            );
+                          } catch (err) {
+                            setError(err);
+                          }
+                        }}
+                      >
+                        {s.isActive ? 'Mark Inactive' : 'Mark Active'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      ) : null}
     </section>
   );
 }

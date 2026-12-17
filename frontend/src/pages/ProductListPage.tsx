@@ -12,13 +12,20 @@ interface ProductListPageProps {
 }
 
 const FRANCHISES = [
-  'Mumbai Indians',
   'Chennai Super Kings',
-  'Royal Challengers Bengaluru',
-  'Kolkata Knight Riders',
+  'Delhi Capitals',
   'Gujarat Titans',
+  'Kolkata Knight Riders',
+  'Lucknow Super Giants',
+  'Mumbai Indians',
+  'Punjab Kings',
   'Rajasthan Royals',
+  'Royal Challengers Bengaluru',
+  'Sunrisers Hyderabad',
 ];
+
+const DEFAULT_PAGE_SIZE = 8;
+const PAGE_SIZE_OPTIONS = [8, 16, 24, 32, 40, 48];
 
 const PRODUCT_TYPES: ProductType[] = ['Jersey', 'Cap', 'Flag', 'SignedPhotograph', 'Other'];
 
@@ -33,7 +40,7 @@ export function ProductListPage({
 
   const [type, setType] = useState<ProductType | ''>('');
   const [franchise, setFranchise] = useState('');
-  const [pageSize, setPageSize] = useState(4);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [tokenStack, setTokenStack] = useState<(string | null)[]>([null]);
   const [currentPageIndex, setCurrentPageIndex] = useState(0);
 
@@ -190,19 +197,35 @@ export function ProductListPage({
           </div>
 
           <div className="field">
-            <label htmlFor="page-size">Page size</label>
-            <select
-              id="page-size"
-              value={pageSize}
-              onChange={(e) => {
-                setPageSize(Number(e.target.value));
-                resetPaging();
-              }}
-            >
-              <option value={2}>2</option>
-              <option value={4}>4</option>
-              <option value={10}>10</option>
-            </select>
+            <label htmlFor="page-size">Page size (multiples of 8)</label>
+            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+              <select
+                id="page-size"
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  resetPaging();
+                }}
+              >
+                {PAGE_SIZE_OPTIONS.map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+              {pageSize !== DEFAULT_PAGE_SIZE ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    setPageSize(DEFAULT_PAGE_SIZE);
+                    resetPaging();
+                  }}
+                >
+                  Reset
+                </button>
+              ) : null}
+            </div>
           </div>
         </aside>
 
@@ -269,7 +292,10 @@ export function ProductListPage({
                 <button type="button" className="btn btn-secondary" onClick={handlePrevPage} disabled={currentPageIndex === 0}>
                   Previous page
                 </button>
-                <span>Page {currentPageIndex + 1}</span>
+                <span>
+                  Page {currentPageIndex + 1} of{' '}
+                  {Math.max(1, Math.ceil((data.totalCount ?? data.items.length) / pageSize))}
+                </span>
                 <button type="button" className="btn btn-secondary" onClick={handleNextPage} disabled={!data.nextPageToken}>
                   Next page
                 </button>

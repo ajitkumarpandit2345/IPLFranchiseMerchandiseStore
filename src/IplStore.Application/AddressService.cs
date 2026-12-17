@@ -5,10 +5,14 @@ namespace IplStore.Application;
 public sealed class AddressService
 {
     private readonly IUserRepository _users;
+    private readonly IAuditRepository _audit;
+    private readonly IClock _clock;
 
-    public AddressService(IUserRepository users)
+    public AddressService(IUserRepository users, IAuditRepository audit, IClock clock)
     {
         _users = users;
+        _audit = audit;
+        _clock = clock;
     }
 
     public async Task<IReadOnlyList<DeliveryAddressDto>> ListAsync(string userId, CancellationToken ct)
@@ -49,6 +53,20 @@ public sealed class AddressService
 
         user.Addresses.Add(address);
         await _users.UpdateAsync(user, ct);
+        await _audit.AppendAsync(new AuditLogEntry
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            TenantId = "platform",
+            EntityId = address.Id,
+            EntityType = "DeliveryAddress",
+            Actor = userId,
+            TimestampUtc = _clock.UtcNow,
+            Field = "Added",
+            OldValue = string.Empty,
+            NewValue = $"{address.City} - {address.PostalCode}",
+            Reason = "address_add",
+            CorrelationId = userId
+        }, ct);
         return ToDto(address);
     }
 
@@ -60,6 +78,7 @@ public sealed class AddressService
         var existing = user.Addresses.FirstOrDefault(a => a.Id == addressId)
             ?? throw new ResourceNotFoundException("DeliveryAddress", addressId);
 
+        var oldSummary = $"{existing.Line1}, {existing.City} - {existing.PostalCode}";
         existing.Label = string.IsNullOrWhiteSpace(request.Label) ? (request.IsLiveLocation ? "Live Location" : "Home") : request.Label.Trim();
         existing.RecipientName = request.RecipientName.Trim();
         existing.Phone = request.Phone.Trim();
@@ -81,6 +100,20 @@ public sealed class AddressService
         }
 
         await _users.UpdateAsync(user, ct);
+        await _audit.AppendAsync(new AuditLogEntry
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            TenantId = "platform",
+            EntityId = existing.Id,
+            EntityType = "DeliveryAddress",
+            Actor = userId,
+            TimestampUtc = _clock.UtcNow,
+            Field = "Updated",
+            OldValue = oldSummary,
+            NewValue = $"{existing.Line1}, {existing.City} - {existing.PostalCode}",
+            Reason = "address_update",
+            CorrelationId = userId
+        }, ct);
         return ToDto(existing);
     }
 
@@ -97,6 +130,20 @@ public sealed class AddressService
             user.Addresses[0].IsDefault = true;
 
         await _users.UpdateAsync(user, ct);
+        await _audit.AppendAsync(new AuditLogEntry
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            TenantId = "platform",
+            EntityId = addressId,
+            EntityType = "DeliveryAddress",
+            Actor = userId,
+            TimestampUtc = _clock.UtcNow,
+            Field = "Deleted",
+            OldValue = addressId,
+            NewValue = string.Empty,
+            Reason = "address_delete",
+            CorrelationId = userId
+        }, ct);
     }
 
     public static DeliveryAddressDto ToDto(DeliveryAddress a) => new(

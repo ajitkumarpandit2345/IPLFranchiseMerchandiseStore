@@ -133,6 +133,19 @@ public sealed record V2CheckoutRequest(
     string? PaymentIntentId = null,
     string? PaymentSignature = null);
 
+public sealed record UpdateUserStatusRequest(
+    bool IsActive);
+
+public sealed record UpdateShippingStatusRequest(
+    ShippingStatus Status,
+    string? Note = null);
+
+public sealed record ShippingTrackingEntryDto(
+    ShippingStatus Status,
+    string UpdatedBy,
+    string Note,
+    DateTimeOffset TimestampUtc);
+
 public sealed record V2OrderDto(
     string OrderId,
     string UserId,
@@ -144,4 +157,7 @@ public sealed record V2OrderDto(
     decimal ShippingInr,
     decimal TotalInr,
     DateTimeOffset CreatedAtUtc,
-    OrderStatus Status);
+    OrderStatus Status,
+    ShippingStatus ShippingStatus = ShippingStatus.OrderPlaced,
+    DateTimeOffset? ShippingUpdatedAtUtc = null,
+    IReadOnlyList<ShippingTrackingEntryDto>? TrackingHistory = null);

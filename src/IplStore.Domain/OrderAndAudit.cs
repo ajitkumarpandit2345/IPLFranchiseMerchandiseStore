@@ -18,6 +18,23 @@ public sealed class OrderLine
     public decimal LineTotalInr { get; set; }
 }
 
+public enum ShippingStatus
+{
+    OrderPlaced,
+    Packed,
+    Shipped,
+    OutForDelivery,
+    Delivered
+}
+
+public sealed class ShippingTrackingEntry
+{
+    public ShippingStatus Status { get; set; } = ShippingStatus.OrderPlaced;
+    public string UpdatedBy { get; set; } = "system";
+    public string Note { get; set; } = string.Empty;
+    public DateTimeOffset TimestampUtc { get; set; }
+}
+
 public sealed class Order
 {
     public string Id { get; set; } = string.Empty;
@@ -32,6 +49,9 @@ public sealed class Order
     public decimal TotalInr { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }
     public OrderStatus Status { get; set; } = OrderStatus.Confirmed;
+    public ShippingStatus ShippingStatus { get; set; } = ShippingStatus.OrderPlaced;
+    public DateTimeOffset ShippingUpdatedAtUtc { get; set; }
+    public List<ShippingTrackingEntry> TrackingHistory { get; set; } = [];
 }
 
 public enum SagaStatus

@@ -260,6 +260,13 @@ public sealed class CosmosOrderRepository : IOrderRepository
         return response.Resource.ToDomain();
     }
 
+    public async Task<Order> UpdateAsync(Order order, CancellationToken ct)
+    {
+        var doc = OrderDocument.FromDomain(order);
+        var response = await _container.UpsertItemAsync(doc, new PartitionKey(doc.UserId), cancellationToken: ct);
+        return response.Resource.ToDomain();
+    }
+
     public async Task<Order?> GetByOrderIdAsync(string userId, string orderId, CancellationToken ct)
     {
         try
@@ -271,6 +278,19 @@ public sealed class CosmosOrderRepository : IOrderRepository
         {
             return null;
         }
+    }
+
+    public async Task<Order?> GetByIdGlobalAsync(string orderId, CancellationToken ct)
+    {
+        var queryDef = new QueryDefinition("SELECT * FROM c WHERE c.orderId = @orderId")
+            .WithParameter("@orderId", orderId);
+        using var iterator = _container.GetItemQueryIterator<OrderDocument>(queryDef);
+        if (iterator.HasMoreResults)
+        {
+            var page = await iterator.ReadNextAsync(ct);
+            return page.FirstOrDefault()?.ToDomain();
+        }
+        return null;
     }
 
     public async Task<PagedResult<Order>> ListByUserAsync(string userId, OrderHistoryQuery query, CancellationToken ct)

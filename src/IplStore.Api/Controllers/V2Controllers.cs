@@ -98,7 +98,7 @@ public sealed class V2ProductsController : ControllerBase
         [FromQuery] ProductType? type,
         [FromQuery] string? franchise,
         [FromQuery] string? tenantId,
-        [FromQuery] int pageSize = 10,
+        [FromQuery] int pageSize = 8,
         [FromQuery] string? continuationToken = null,
         CancellationToken ct = default)
     {
@@ -288,6 +288,23 @@ public sealed class V2FranchiseController : ControllerBase
             ct);
         return Ok(orders);
     }
+
+    [HttpPatch("orders/{orderId}/shipping")]
+    public async Task<ActionResult<V2OrderDto>> UpdateShippingStatus(
+        string orderId,
+        [FromBody] UpdateShippingStatusRequest request,
+        CancellationToken ct)
+    {
+        var updated = await _franchise.UpdateShippingStatusAsync(
+            orderId,
+            request,
+            HttpContext.GetAuthenticatedUserId(),
+            HttpContext.GetAuthenticatedRole(),
+            HttpContext.GetAuthenticatedTenantId(),
+            HttpContext.GetCorrelationId(),
+            ct);
+        return Ok(updated);
+    }
 }
 
 [ApiController]
@@ -305,11 +322,20 @@ public sealed class V2SuperAdminController : ControllerBase
 
     [HttpPost("franchises")]
     public async Task<ActionResult<FranchiseDto>> CreateFranchise([FromBody] CreateFranchiseRequest request, CancellationToken ct) =>
-        StatusCode(StatusCodes.Status201Created, await _superAdmin.CreateFranchiseAsync(request, ct));
+        StatusCode(StatusCodes.Status201Created, await _superAdmin.CreateFranchiseAsync(
+            request,
+            HttpContext.GetAuthenticatedUserId(),
+            HttpContext.GetCorrelationId(),
+            ct));
 
     [HttpPatch("franchises/{id}")]
     public async Task<ActionResult<FranchiseDto>> UpdateFranchise(string id, [FromBody] UpdateFranchiseRequest request, CancellationToken ct) =>
-        Ok(await _superAdmin.UpdateFranchiseAsync(id, request, ct));
+        Ok(await _superAdmin.UpdateFranchiseAsync(
+            id,
+            request,
+            HttpContext.GetAuthenticatedUserId(),
+            HttpContext.GetCorrelationId(),
+            ct));
 
     [HttpGet("users")]
     public async Task<ActionResult<IReadOnlyList<UserDto>>> ListUsers(CancellationToken ct) =>
@@ -317,7 +343,23 @@ public sealed class V2SuperAdminController : ControllerBase
 
     [HttpPost("users/franchise-admin")]
     public async Task<ActionResult<UserDto>> CreateFranchiseAdmin([FromBody] CreateFranchiseAdminRequest request, CancellationToken ct) =>
-        StatusCode(StatusCodes.Status201Created, await _superAdmin.CreateFranchiseAdminAsync(request, ct));
+        StatusCode(StatusCodes.Status201Created, await _superAdmin.CreateFranchiseAdminAsync(
+            request,
+            HttpContext.GetAuthenticatedUserId(),
+            HttpContext.GetCorrelationId(),
+            ct));
+
+    [HttpPatch("users/{userId}/status")]
+    public async Task<ActionResult<UserDto>> UpdateUserStatus(
+        string userId,
+        [FromBody] UpdateUserStatusRequest request,
+        CancellationToken ct) =>
+        Ok(await _superAdmin.UpdateUserStatusAsync(
+            userId,
+            request,
+            HttpContext.GetAuthenticatedUserId(),
+            HttpContext.GetCorrelationId(),
+            ct));
 
     [HttpGet("orders")]
     public async Task<ActionResult<IReadOnlyList<V2OrderDto>>> ListAllOrders(CancellationToken ct) =>

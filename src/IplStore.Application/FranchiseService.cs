@@ -75,6 +75,11 @@ public sealed class FranchiseService
         if (request.StockQuantity < 0)
             throw new DomainValidationException(nameof(request.StockQuantity), "Stock quantity cannot be negative.");
 
+        var normalizedName = request.Name.Trim().ToLowerInvariant();
+        var existingTenantProducts = await _products.ListByTenantAsync(tenantId, includeDeleted: false, ct);
+        if (existingTenantProducts.Any(p => string.Equals(p.NameLower, normalizedName, StringComparison.Ordinal)))
+            throw new DomainValidationException(nameof(request.Name), $"Product '{request.Name.Trim()}' already exists in this franchise.");
+
         var now = _clock.UtcNow;
         var slug = new string(request.Name.Trim().ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray()).Trim('-');
         var product = new Product
@@ -219,6 +224,60 @@ public sealed class FranchiseService
             .OrderByDescending(o => o.CreatedAtUtc)
             .Select(o => V2CheckoutService.ToV2OrderDto(o, tenantId))
             .ToList();
+    }
+
+    public async Task<V2OrderDto> UpdateShippingStatusAsync(
+        string orderId,
+        UpdateShippingStatusRequest request,
+        string callerUserId,
+        string callerRole,
+        string? callerTenantId,
+        string correlationId,
+        CancellationToken ct)
+    {
+        var order = await _orders.GetByIdGlobalAsync(orderId, ct)
+            ?? throw new ResourceNotFoundException("Order", orderId);
+
+        var isSuperAdmin = string.Equals(callerRole, nameof(UserRole.SuperAdmin), StringComparison.OrdinalIgnoreCase);
+        if (!isSuperAdmin)
+        {
+            if (string.IsNullOrWhiteSpace(callerTenantId) ||
+                !order.TenantIds.Contains(callerTenantId, StringComparer.OrdinalIgnoreCase))
+            {
+                throw new ForbiddenAccessException("You can only update shipping status for orders containing your franchise's items.");
+            }
+        }
+
+        var now = _clock.UtcNow;
+        var oldStatus = order.ShippingStatus;
+        order.ShippingStatus = request.Status;
+        order.ShippingUpdatedAtUtc = now;
+        order.TrackingHistory.Add(new ShippingTrackingEntry
+        {
+            Status = request.Status,
+            UpdatedBy = callerUserId,
+            Note = string.IsNullOrWhiteSpace(request.Note) ? $"Updated to {request.Status}" : request.Note.Trim(),
+            TimestampUtc = now
+        });
+
+        await _orders.UpdateAsync(order, ct);
+
+        await _audit.AppendAsync(new AuditLogEntry
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            TenantId = callerTenantId ?? "platform",
+            EntityId = order.OrderId,
+            EntityType = "Order",
+            Actor = callerUserId,
+            TimestampUtc = now,
+            Field = nameof(Order.ShippingStatus),
+            OldValue = oldStatus.ToString(),
+            NewValue = request.Status.ToString(),
+            Reason = "shipping_status_update",
+            CorrelationId = correlationId
+        }, ct);
+
+        return V2CheckoutService.ToV2OrderDto(order, isSuperAdmin ? null : callerTenantId);
     }
 
     private static string ResolveTenantId(string callerRole, string? callerTenantId, string? requestedTenantId)

@@ -1,6 +1,14 @@
 export type ProductType = 'Jersey' | 'Cap' | 'Flag' | 'SignedPhotograph' | 'Other';
 export type StockStatus = 'InStock' | 'LowStock' | 'OutOfStock';
 export type UserRole = 'Shopper' | 'FranchiseAdmin' | 'SuperAdmin';
+export type ShippingStatus = 'OrderPlaced' | 'Packed' | 'Shipped' | 'OutForDelivery' | 'Delivered';
+
+export interface ShippingTrackingEntryDto {
+  status: ShippingStatus;
+  updatedBy: string;
+  note: string;
+  timestampUtc: string;
+}
 
 export interface PagedResult<T> {
   items: T[];
@@ -118,6 +126,9 @@ export interface OrderDto {
   totalInr: number;
   createdAtUtc: string;
   status: string;
+  shippingStatus?: ShippingStatus;
+  shippingUpdatedAtUtc?: string | null;
+  trackingHistory?: ShippingTrackingEntryDto[];
 }
 
 export interface UserDto {

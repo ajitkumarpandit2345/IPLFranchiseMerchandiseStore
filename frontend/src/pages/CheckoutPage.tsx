@@ -4,6 +4,7 @@ import type { CartDto, OrderDto, UserDto } from '../api/types';
 import { formatInr, formatLocalDateTime, newClientId } from '../utils/format';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { AddressBook } from '../components/AddressBook';
+import { ShippingTracker } from '../components/ShippingTracker';
 import { AuthPage } from './AuthPage';
 
 interface CheckoutPageProps {
@@ -160,6 +161,7 @@ export function CheckoutPage({
             {order.shippingInr === 0 ? 'Free' : formatInr(order.shippingInr)}
           </p>
           <p className="total">Total Paid: {formatInr(order.totalInr)}</p>
+          <ShippingTracker status={order.shippingStatus} history={order.trackingHistory} />
         </div>
       </section>
     );

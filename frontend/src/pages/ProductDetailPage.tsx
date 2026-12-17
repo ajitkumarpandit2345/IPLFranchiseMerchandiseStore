@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { IplStoreApiClient } from '../api/client';
-import type { ProductDto } from '../api/types';
+import type { ProductDto, UserDto } from '../api/types';
 import { formatInr, newClientId } from '../utils/format';
 import { ErrorBanner } from '../components/ErrorBanner';
 
 interface ProductDetailPageProps {
   client: IplStoreApiClient;
   productId: string;
+  currentUser?: UserDto | null;
   onBack: () => void;
   onGoToCart: () => void;
   onCartUpdated: () => void;
@@ -15,10 +16,12 @@ interface ProductDetailPageProps {
 export function ProductDetailPage({
   client,
   productId,
+  currentUser,
   onBack,
   onGoToCart,
   onCartUpdated,
 }: ProductDetailPageProps) {
+  const isOperator = currentUser?.role === 'FranchiseAdmin' || currentUser?.role === 'SuperAdmin';
   const [product, setProduct] = useState<ProductDto | null>(null);
   const [quantityInput, setQuantityInput] = useState('1');
   const [inCart, setInCart] = useState(false);
@@ -35,18 +38,20 @@ export function ProductDetailPage({
     try {
       const p = await client.getProduct(productId);
       setProduct(p);
-      try {
-        const cart = await client.getCart();
-        setInCart(cart.items.some((item) => item.productId === productId));
-      } catch {
-        // Ignore cart lookup failure
+      if (!isOperator) {
+        try {
+          const cart = await client.getCart();
+          setInCart(cart.items.some((item) => item.productId === productId));
+        } catch {
+          // Ignore cart lookup failure
+        }
       }
     } catch (err) {
       setError(err);
     } finally {
       setLoading(false);
     }
-  }, [client, productId]);
+  }, [client, isOperator, productId]);
 
   useEffect(() => {
     void loadProduct();
@@ -107,42 +112,46 @@ export function ProductDetailPage({
             <p className="muted">Limited edition run of {product.editionSize ?? product.stockQuantity}</p>
           ) : null}
 
-          <form onSubmit={handleAddToCart} className="inline-form" noValidate>
-            <div className="field">
-              <label htmlFor="detail-qty">Quantity (1–10)</label>
-              <input
-                id="detail-qty"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={10}
-                step={1}
-                value={quantityInput}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  if (next === '' || /^\d+$/.test(next)) {
-                    setQuantityInput(next);
-                    setValidationError(null);
-                    setPendingRequestId(newClientId());
-                  }
-                }}
-              />
-            </div>
+          {!isOperator ? (
+            <form onSubmit={handleAddToCart} className="inline-form" noValidate>
+              <div className="field">
+                <label htmlFor="detail-qty">Quantity (1–10)</label>
+                <input
+                  id="detail-qty"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={10}
+                  step={1}
+                  value={quantityInput}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    if (next === '' || /^\d+$/.test(next)) {
+                      setQuantityInput(next);
+                      setValidationError(null);
+                      setPendingRequestId(newClientId());
+                    }
+                  }}
+                />
+              </div>
 
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={submitting || product.stockQuantity === 0}
-            >
-              {submitting ? 'Adding...' : product.stockQuantity === 0 ? 'Out of stock' : 'Add to cart'}
-            </button>
-
-            {inCart ? (
-              <button type="button" className="btn btn-accent" onClick={onGoToCart}>
-                Go To Kart
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={submitting || product.stockQuantity === 0}
+              >
+                {submitting ? 'Adding...' : product.stockQuantity === 0 ? 'Out of stock' : 'Add to cart'}
               </button>
-            ) : null}
-          </form>
+
+              {inCart ? (
+                <button type="button" className="btn btn-accent" onClick={onGoToCart}>
+                  Go To Kart
+                </button>
+              ) : null}
+            </form>
+          ) : (
+            <p className="muted">Viewing in {currentUser?.role} read-only mode.</p>
+          )}
 
           {validationError ? (
             <p role="alert" className="field-error">

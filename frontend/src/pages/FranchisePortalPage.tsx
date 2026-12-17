@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { IplStoreApiClient } from '../api/client';
-import type { OrderDto, ProductDto, ProductType } from '../api/types';
+import type { OrderDto, ProductDto, ProductType, ShippingStatus } from '../api/types';
 import { formatInr, formatLocalDateTime } from '../utils/format';
 import { ErrorBanner } from '../components/ErrorBanner';
+import { SHIPPING_STEPS, ShippingTracker } from '../components/ShippingTracker';
 
 interface FranchisePortalPageProps {
   client: IplStoreApiClient;
@@ -35,6 +36,9 @@ export function FranchisePortalPage({ client, onSelectProduct }: FranchisePortal
   const [editPrice, setEditPrice] = useState('');
   const [editStock, setEditStock] = useState('');
   const [editETag, setEditETag] = useState('');
+
+  // Shipping status update drafts
+  const [shippingDrafts, setShippingDrafts] = useState<Record<string, ShippingStatus>>({});
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -126,12 +130,16 @@ export function FranchisePortalPage({ client, onSelectProduct }: FranchisePortal
               value={selectedTenantId}
               onChange={(e) => setSelectedTenantId(e.target.value)}
             >
-              <option value="mi">Mumbai Indians (mi)</option>
               <option value="csk">Chennai Super Kings (csk)</option>
-              <option value="rcb">Royal Challengers Bengaluru (rcb)</option>
-              <option value="kkr">Kolkata Knight Riders (kkr)</option>
+              <option value="dc">Delhi Capitals (dc)</option>
               <option value="gt">Gujarat Titans (gt)</option>
+              <option value="kkr">Kolkata Knight Riders (kkr)</option>
+              <option value="lsg">Lucknow Super Giants (lsg)</option>
+              <option value="mi">Mumbai Indians (mi)</option>
+              <option value="pbks">Punjab Kings (pbks)</option>
               <option value="rr">Rajasthan Royals (rr)</option>
+              <option value="rcb">Royal Challengers Bengaluru (rcb)</option>
+              <option value="srh">Sunrisers Hyderabad (srh)</option>
             </select>
           </div>
         ) : null}
@@ -279,6 +287,48 @@ export function FranchisePortalPage({ client, onSelectProduct }: FranchisePortal
                       <span className="badge badge-success">{o.status}</span>
                     </div>
                     <span className="muted">{formatLocalDateTime(o.createdAtUtc)}</span>
+                  </div>
+
+                  <ShippingTracker status={o.shippingStatus} history={o.trackingHistory} />
+
+                  <div className="inline-form" style={{ marginTop: '0.5rem', marginBottom: '0.75rem' }}>
+                    <div className="field">
+                      <label htmlFor={`ship-${o.orderId}`}>Shipping Status</label>
+                      <select
+                        id={`ship-${o.orderId}`}
+                        value={shippingDrafts[o.orderId] ?? o.shippingStatus ?? 'OrderPlaced'}
+                        onChange={(e) =>
+                          setShippingDrafts((prev) => ({
+                            ...prev,
+                            [o.orderId]: e.target.value as ShippingStatus,
+                          }))
+                        }
+                      >
+                        {SHIPPING_STEPS.map((s) => (
+                          <option key={s.value} value={s.value}>
+                            {s.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={async () => {
+                        setError(null);
+                        setStatusMessage(null);
+                        const nextStatus = shippingDrafts[o.orderId] ?? o.shippingStatus ?? 'OrderPlaced';
+                        try {
+                          const updated = await client.updateOrderShippingStatus(o.orderId, nextStatus);
+                          setOrders((prev) => prev.map((x) => (x.orderId === updated.orderId ? updated : x)));
+                          setStatusMessage(`Order #${o.orderId} shipping updated to ${nextStatus}.`);
+                        } catch (err) {
+                          setError(err);
+                        }
+                      }}
+                    >
+                      Update Shipping
+                    </button>
                   </div>
 
                   <table className="data-table">

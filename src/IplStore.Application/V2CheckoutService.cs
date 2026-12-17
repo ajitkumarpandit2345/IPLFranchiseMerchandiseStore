@@ -210,7 +210,19 @@ public sealed class V2CheckoutService
                 ShippingInr = shipping,
                 TotalInr = total,
                 CreatedAtUtc = now,
-                Status = OrderStatus.Confirmed
+                Status = OrderStatus.Confirmed,
+                ShippingStatus = ShippingStatus.OrderPlaced,
+                ShippingUpdatedAtUtc = now,
+                TrackingHistory =
+                [
+                    new ShippingTrackingEntry
+                    {
+                        Status = ShippingStatus.OrderPlaced,
+                        UpdatedBy = userId,
+                        Note = "Order confirmed and placed.",
+                        TimestampUtc = now
+                    }
+                ]
             };
 
             await _orders.CreateAsync(order, ct);
@@ -353,6 +365,9 @@ public sealed class V2CheckoutService
             o.ShippingInr,
             o.TotalInr,
             o.CreatedAtUtc,
-            o.Status);
+            o.Status,
+            o.ShippingStatus,
+            o.ShippingUpdatedAtUtc == default ? o.CreatedAtUtc : o.ShippingUpdatedAtUtc,
+            o.TrackingHistory.Select(t => new ShippingTrackingEntryDto(t.Status, t.UpdatedBy, t.Note, t.TimestampUtc)).ToList());
     }
 }

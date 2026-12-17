@@ -8,6 +8,7 @@ import { CartPage } from '../src/pages/CartPage';
 import { CheckoutPage } from '../src/pages/CheckoutPage';
 import { ProfilePage } from '../src/pages/ProfilePage';
 import { OrderHistoryPage } from '../src/pages/OrderHistoryPage';
+import { App } from '../src/App';
 import type { CartDto, DeliveryAddressDto, OrderDto, PaymentIntentDto, ProductDto } from '../src/api/types';
 
 function makeProduct(overrides: Partial<ProductDto> = {}): ProductDto {
@@ -269,9 +270,9 @@ describe('Frontend v2 flows, validation, auth gate, retry safety, and accessibil
   it('renders ProfilePage with user details and OrderHistoryPage with clickable item links', async () => {
     const client = new IplStoreApiClient('', 'g-1');
     const user = {
-      id: 'asha',
-      email: 'asha@iplstore.in',
-      fullName: 'Asha Sharma',
+      id: 'ajit-pandit',
+      email: 'ajit.pandit@iplstore.in',
+      fullName: 'Ajit Pandit',
       role: 'Shopper' as const,
       tenantId: null,
       isActive: true,
@@ -280,8 +281,8 @@ describe('Frontend v2 flows, validation, auth gate, retry safety, and accessibil
     vi.spyOn(client, 'getAddresses').mockResolvedValue([]);
 
     const { unmount } = render(<ProfilePage client={client} />);
-    expect(await screen.findByText('Asha Sharma')).toBeInTheDocument();
-    expect(screen.getByText('asha@iplstore.in')).toBeInTheDocument();
+    expect(await screen.findByText('Ajit Pandit')).toBeInTheDocument();
+    expect(screen.getByText('ajit.pandit@iplstore.in')).toBeInTheDocument();
     unmount();
 
     const selectProductSpy = vi.fn();
@@ -305,6 +306,7 @@ describe('Frontend v2 flows, validation, auth gate, retry safety, and accessibil
           totalInr: 1999,
           createdAtUtc: '2026-12-18T00:00:00Z',
           status: 'Confirmed',
+          shippingStatus: 'Shipped',
         },
       ],
       nextPageToken: null,
@@ -314,7 +316,43 @@ describe('Frontend v2 flows, validation, auth gate, retry safety, and accessibil
 
     render(<OrderHistoryPage client={client} onSelectProduct={selectProductSpy} />);
     const itemLink = await screen.findByRole('button', { name: 'MI Jersey' });
+    expect(screen.getByLabelText(/Shipping status: Shipped/i)).toBeInTheDocument();
     await userEvent.click(itemLink);
     expect(selectProductSpy).toHaveBeenCalledWith('mi-jersey');
+  });
+
+  it('hides Cart/Orders for SuperAdmin, shows Profile menu + emoji Logout, and defaults catalogue pageSize to 8', async () => {
+    const client = new IplStoreApiClient('', 'g-1');
+    vi.spyOn(client, 'getCurrentUser').mockReturnValue({
+      id: 'superadmin',
+      email: 'superadmin@iplstore.in',
+      fullName: 'IPL Platform Admin',
+      role: 'SuperAdmin',
+      tenantId: null,
+      isActive: true,
+    });
+    const searchSpy = vi.spyOn(client, 'searchProducts').mockResolvedValue({
+      items: [makeProduct()],
+      nextPageToken: 'next-1',
+      totalCount: 12,
+      pageSize: 8,
+    });
+
+    render(<App client={client} />);
+
+    await waitFor(() => expect(searchSpy).toHaveBeenCalledWith(expect.objectContaining({ pageSize: 8 })));
+    expect(screen.getByText('IPL Frenz Store')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Cart/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Orders$/i })).not.toBeInTheDocument();
+    expect(screen.getByTitle('Logout')).toHaveTextContent('🚪');
+    expect(screen.getByText('Page 1 of 2')).toBeInTheDocument();
+
+    const profileBtn = screen.getByRole('button', { name: 'Profile' });
+    await userEvent.click(profileBtn);
+    const menu = screen.getByRole('menu', { name: 'Profile menu' });
+    expect(menu).toHaveTextContent('My Details');
+    expect(menu).toHaveTextContent('Franchise Portal');
+    expect(menu).toHaveTextContent('Super Admin');
+    expect(menu).toHaveTextContent('Platform Super User');
   });
 });

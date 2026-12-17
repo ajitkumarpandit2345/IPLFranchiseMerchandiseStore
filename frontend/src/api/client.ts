@@ -13,6 +13,7 @@ import type {
   ProblemDetails,
   ProductDto,
   ProductType,
+  ShippingStatus,
   UpdateFranchiseProductRequest,
   UserDto,
 } from './types';
@@ -303,6 +304,14 @@ export class IplStoreApiClient {
     return this.request<OrderDto[]>(`/api/v2/franchise/orders${qs}`);
   }
 
+  async updateOrderShippingStatus(orderId: string, status: ShippingStatus, note?: string): Promise<OrderDto> {
+    return this.request<OrderDto>(`/api/v2/franchise/orders/${encodeURIComponent(orderId)}/shipping`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status, note }),
+    });
+  }
+
   // --- Super Admin Console ---
   async getAdminFranchises(): Promise<FranchiseDto[]> {
     return this.request<FranchiseDto[]>('/api/v2/admin/franchises');
@@ -326,6 +335,14 @@ export class IplStoreApiClient {
 
   async getAdminUsers(): Promise<UserDto[]> {
     return this.request<UserDto[]>('/api/v2/admin/users');
+  }
+
+  async updateUserStatus(userId: string, isActive: boolean): Promise<UserDto> {
+    return this.request<UserDto>(`/api/v2/admin/users/${encodeURIComponent(userId)}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isActive }),
+    });
   }
 
   async createFranchiseAdmin(email: string, fullName: string, password: string, tenantId: string): Promise<UserDto> {

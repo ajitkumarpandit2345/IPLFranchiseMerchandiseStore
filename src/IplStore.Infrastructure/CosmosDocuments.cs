@@ -106,6 +106,9 @@ internal sealed class OrderDocument
     [JsonProperty("totalInr")] public decimal TotalInr { get; set; }
     [JsonProperty("createdAtUtc")] public DateTimeOffset CreatedAtUtc { get; set; }
     [JsonProperty("status")] public string Status { get; set; } = OrderStatus.Confirmed.ToString();
+    [JsonProperty("shippingStatus")] public string ShippingStatus { get; set; } = Domain.ShippingStatus.OrderPlaced.ToString();
+    [JsonProperty("shippingUpdatedAtUtc")] public DateTimeOffset ShippingUpdatedAtUtc { get; set; }
+    [JsonProperty("trackingHistory")] public List<ShippingTrackingEntry> TrackingHistory { get; set; } = [];
 
     public Order ToDomain() => new()
     {
@@ -120,7 +123,10 @@ internal sealed class OrderDocument
         ShippingInr = ShippingInr,
         TotalInr = TotalInr,
         CreatedAtUtc = CreatedAtUtc,
-        Status = Enum.Parse<OrderStatus>(Status, ignoreCase: true)
+        Status = Enum.Parse<OrderStatus>(Status, ignoreCase: true),
+        ShippingStatus = Enum.TryParse<ShippingStatus>(ShippingStatus, true, out var ss) ? ss : Domain.ShippingStatus.OrderPlaced,
+        ShippingUpdatedAtUtc = ShippingUpdatedAtUtc == default ? CreatedAtUtc : ShippingUpdatedAtUtc,
+        TrackingHistory = TrackingHistory
     };
 
     public static OrderDocument FromDomain(Order o) => new()
@@ -136,7 +142,10 @@ internal sealed class OrderDocument
         ShippingInr = o.ShippingInr,
         TotalInr = o.TotalInr,
         CreatedAtUtc = o.CreatedAtUtc,
-        Status = o.Status.ToString()
+        Status = o.Status.ToString(),
+        ShippingStatus = o.ShippingStatus.ToString(),
+        ShippingUpdatedAtUtc = o.ShippingUpdatedAtUtc,
+        TrackingHistory = o.TrackingHistory
     };
 }
 

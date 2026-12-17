@@ -12,17 +12,20 @@ public sealed class CartService
     private readonly IProductRepository _products;
     private readonly IIdempotencyStore _idempotency;
     private readonly IClock _clock;
+    private readonly IAuditRepository? _audit;
 
     public CartService(
         ICartRepository carts,
         IProductRepository products,
         IIdempotencyStore idempotency,
-        IClock clock)
+        IClock clock,
+        IAuditRepository? audit = null)
     {
         _carts = carts;
         _products = products;
         _idempotency = idempotency;
         _clock = clock;
+        _audit = audit;
     }
 
     public async Task<CartDto> GetCartAsync(string userId, CancellationToken ct)
@@ -60,6 +63,7 @@ public sealed class CartService
 
         var dto = await BuildCartDtoAsync(cart, ct);
         await SaveIdempotencyAsync(userId, requestId, 200, dto, now, ct);
+        await LogCartAuditAsync(userId, product.TenantId, product.Id, "CartItemQuantity", request.Quantity.ToString(), "cart_set_item", requestId, now, ct);
         return new IdempotentResponse<CartDto>(200, dto, false);
     }
 
@@ -84,6 +88,7 @@ public sealed class CartService
 
         var dto = await BuildCartDtoAsync(cart, ct);
         await SaveIdempotencyAsync(userId, requestId, 200, dto, now, ct);
+        await LogCartAuditAsync(userId, "platform", productId, "CartItemRemoved", "removed", "cart_remove_item", requestId, now, ct);
         return new IdempotentResponse<CartDto>(200, dto, false);
     }
 
@@ -108,7 +113,40 @@ public sealed class CartService
 
         var dto = await BuildCartDtoAsync(cart, ct);
         await SaveIdempotencyAsync(userId, requestId, 200, dto, now, ct);
+        await LogCartAuditAsync(userId, "platform", userId, "CartPriceChangesAccepted", dto.SubtotalInr.ToString("0.00"), "cart_accept_prices", requestId, now, ct);
         return new IdempotentResponse<CartDto>(200, dto, false);
+    }
+
+    private Task LogCartAuditAsync(
+        string userId,
+        string tenantId,
+        string entityId,
+        string field,
+        string newValue,
+        string reason,
+        string requestId,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        if (_audit is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        return _audit.AppendAsync(new AuditLogEntry
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            TenantId = tenantId,
+            EntityId = entityId,
+            EntityType = "Cart",
+            Actor = userId,
+            TimestampUtc = now,
+            Field = field,
+            OldValue = string.Empty,
+            NewValue = newValue,
+            Reason = reason,
+            CorrelationId = requestId
+        }, ct);
     }
 
     private async Task<CartDto> BuildCartDtoAsync(Cart cart, CancellationToken ct)

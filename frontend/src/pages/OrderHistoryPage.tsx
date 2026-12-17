@@ -3,6 +3,7 @@ import { IplStoreApiClient } from '../api/client';
 import type { OrderDto, PagedResult } from '../api/types';
 import { formatInr, formatLocalDateTime } from '../utils/format';
 import { ErrorBanner } from '../components/ErrorBanner';
+import { ShippingTracker } from '../components/ShippingTracker';
 
 interface OrderHistoryPageProps {
   client: IplStoreApiClient;
@@ -106,6 +107,8 @@ export function OrderHistoryPage({ client, onSelectProduct }: OrderHistoryPagePr
                     </div>
                     <span className="muted">{formatLocalDateTime(order.createdAtUtc)}</span>
                   </div>
+
+                  <ShippingTracker status={order.shippingStatus} history={order.trackingHistory} />
 
                   <table className="data-table" style={{ marginTop: '0.5rem' }}>
                     <thead>
