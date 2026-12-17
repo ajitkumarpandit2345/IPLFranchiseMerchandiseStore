@@ -18,9 +18,29 @@ type View =
   | { name: 'checkout' }
   | { name: 'orders' }
   | { name: 'profile' }
+  | { name: 'shoppers' }
   | { name: 'auth' }
   | { name: 'franchise' }
   | { name: 'superadmin' };
+
+function PowerIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 2v10" />
+      <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
+    </svg>
+  );
+}
 
 interface AppProps {
   client?: IplStoreApiClient;
@@ -116,15 +136,6 @@ export function App({ client = apiClient }: AppProps) {
                 Cart ({cartCount})
               </button>
             ) : null}
-            {currentUser && !isOperator ? (
-              <button
-                type="button"
-                className={view.name === 'orders' ? 'nav-btn active' : 'nav-btn'}
-                onClick={() => setView({ name: 'orders' })}
-              >
-                Orders
-              </button>
-            ) : null}
             {currentUser ? (
               <div
                 className="profile-menu-wrapper"
@@ -133,7 +144,15 @@ export function App({ client = apiClient }: AppProps) {
               >
                 <button
                   type="button"
-                  className={view.name === 'profile' ? 'nav-btn active' : 'nav-btn'}
+                  className={
+                    view.name === 'profile' ||
+                    view.name === 'shoppers' ||
+                    view.name === 'orders' ||
+                    view.name === 'franchise' ||
+                    view.name === 'superadmin'
+                      ? 'nav-btn active'
+                      : 'nav-btn'
+                  }
                   aria-haspopup="menu"
                   aria-expanded={profileMenuOpen}
                   onClick={() => setProfileMenuOpen(true)}
@@ -219,6 +238,17 @@ export function App({ client = apiClient }: AppProps) {
                         >
                           Platform Super User
                         </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="profile-dropdown-item"
+                          onClick={() => {
+                            setProfileMenuOpen(false);
+                            setView({ name: 'shoppers' });
+                          }}
+                        >
+                          Registered Shoppers
+                        </button>
                       </>
                     ) : null}
                     <button
@@ -229,29 +259,11 @@ export function App({ client = apiClient }: AppProps) {
                       aria-label="Logout"
                       onClick={handleLogout}
                     >
-                      🚪
+                      <PowerIcon />
                     </button>
                   </div>
                 ) : null}
               </div>
-            ) : null}
-            {currentUser && isOperator ? (
-              <button
-                type="button"
-                className={view.name === 'franchise' ? 'nav-btn active' : 'nav-btn'}
-                onClick={() => setView({ name: 'franchise' })}
-              >
-                Franchise Portal
-              </button>
-            ) : null}
-            {currentUser?.role === 'SuperAdmin' ? (
-              <button
-                type="button"
-                className={view.name === 'superadmin' ? 'nav-btn active' : 'nav-btn'}
-                onClick={() => setView({ name: 'superadmin' })}
-              >
-                Super Admin
-              </button>
             ) : null}
           </nav>
 
@@ -268,12 +280,12 @@ export function App({ client = apiClient }: AppProps) {
                 </button>
                 <button
                   type="button"
-                  className="btn-logout-emoji"
+                  className="btn-logout-icon"
                   onClick={handleLogout}
                   title="Logout"
                   aria-label="Logout"
                 >
-                  🚪
+                  <PowerIcon />
                 </button>
               </>
             ) : (
@@ -337,7 +349,8 @@ export function App({ client = apiClient }: AppProps) {
             onSelectProduct={(productId) => setView({ name: 'detail', productId })}
           />
         ) : null}
-        {view.name === 'profile' ? <ProfilePage client={client} /> : null}
+        {view.name === 'profile' ? <ProfilePage client={client} section="details" /> : null}
+        {view.name === 'shoppers' ? <ProfilePage client={client} section="shoppers" /> : null}
         {view.name === 'auth' ? <AuthPage client={client} onAuthenticated={handleAuthenticated} /> : null}
         {view.name === 'franchise' ? (
           <FranchisePortalPage

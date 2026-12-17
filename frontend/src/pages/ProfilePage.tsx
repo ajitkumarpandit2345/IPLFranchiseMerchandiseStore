@@ -6,9 +6,10 @@ import { ErrorBanner } from '../components/ErrorBanner';
 
 interface ProfilePageProps {
   client: IplStoreApiClient;
+  section?: 'details' | 'shoppers';
 }
 
-export function ProfilePage({ client }: ProfilePageProps) {
+export function ProfilePage({ client, section = 'details' }: ProfilePageProps) {
   const [user, setUser] = useState<UserDto | null>(() => client.getCurrentUser());
   const [shoppers, setShoppers] = useState<UserDto[]>([]);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -45,10 +46,10 @@ export function ProfilePage({ client }: ProfilePageProps) {
 
   return (
     <section aria-labelledby="profile-heading">
-      <h2 id="profile-heading">My Profile</h2>
+      <h2 id="profile-heading">{section === 'shoppers' ? 'Registered Shoppers' : 'My Profile'}</h2>
       <ErrorBanner error={error} />
 
-      {user ? (
+      {section === 'details' && user ? (
         <div className="card" style={{ marginBottom: '1.25rem' }}>
           <h3 style={{ marginTop: 0 }}>Account Details</h3>
           <div className="profile-grid">
@@ -78,16 +79,16 @@ export function ProfilePage({ client }: ProfilePageProps) {
         </div>
       ) : null}
 
-      {!isOperator ? (
+      {section === 'details' && !isOperator ? (
         <div className="card">
           <h3 style={{ marginTop: 0 }}>Saved Delivery Addresses</h3>
           <AddressBook client={client} />
         </div>
       ) : null}
 
-      {user?.role === 'SuperAdmin' ? (
+      {section === 'shoppers' && user?.role === 'SuperAdmin' ? (
         <div className="card">
-          <h3 style={{ marginTop: 0 }}>Platform Super User — Registered Shoppers</h3>
+          <h3 style={{ marginTop: 0 }}>Registered Shoppers</h3>
           {statusMessage ? (
             <p role="status" className="alert alert-success">
               {statusMessage}

@@ -321,16 +321,28 @@ describe('Frontend v2 flows, validation, auth gate, retry safety, and accessibil
     expect(selectProductSpy).toHaveBeenCalledWith('mi-jersey');
   });
 
-  it('hides Cart/Orders for SuperAdmin, shows Profile menu + emoji Logout, and defaults catalogue pageSize to 8', async () => {
+  it('keeps header clean for SuperAdmin, shows Profile menu + power Logout icon, Registered Shoppers view, and pageSize=8 default', async () => {
     const client = new IplStoreApiClient('', 'g-1');
-    vi.spyOn(client, 'getCurrentUser').mockReturnValue({
+    const superAdmin = {
       id: 'superadmin',
       email: 'superadmin@iplstore.in',
       fullName: 'IPL Platform Admin',
-      role: 'SuperAdmin',
+      role: 'SuperAdmin' as const,
       tenantId: null,
       isActive: true,
-    });
+    };
+    vi.spyOn(client, 'getCurrentUser').mockReturnValue(superAdmin);
+    vi.spyOn(client, 'getMe').mockResolvedValue(superAdmin);
+    vi.spyOn(client, 'getAdminUsers').mockResolvedValue([
+      {
+        id: 'ajit-pandit',
+        email: 'ajit.pandit@iplstore.in',
+        fullName: 'Ajit Pandit',
+        role: 'Shopper',
+        tenantId: null,
+        isActive: true,
+      },
+    ]);
     const searchSpy = vi.spyOn(client, 'searchProducts').mockResolvedValue({
       items: [makeProduct()],
       nextPageToken: 'next-1',
@@ -344,7 +356,10 @@ describe('Frontend v2 flows, validation, auth gate, retry safety, and accessibil
     expect(screen.getByText('IPL Frenz Store')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Cart/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Orders$/i })).not.toBeInTheDocument();
-    expect(screen.getByTitle('Logout')).toHaveTextContent('🚪');
+    expect(screen.queryByRole('button', { name: /^Franchise Portal$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Super Admin$/i })).not.toBeInTheDocument();
+    const logoutBtn = screen.getByTitle('Logout');
+    expect(logoutBtn.querySelector('svg')).toBeInTheDocument();
     expect(screen.getByText('Page 1 of 2')).toBeInTheDocument();
 
     const profileBtn = screen.getByRole('button', { name: 'Profile' });
@@ -354,5 +369,11 @@ describe('Frontend v2 flows, validation, auth gate, retry safety, and accessibil
     expect(menu).toHaveTextContent('Franchise Portal');
     expect(menu).toHaveTextContent('Super Admin');
     expect(menu).toHaveTextContent('Platform Super User');
+    expect(menu).toHaveTextContent('Registered Shoppers');
+
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Registered Shoppers' }));
+    expect(await screen.findByRole('heading', { name: 'Registered Shoppers', level: 2 })).toBeInTheDocument();
+    expect(await screen.findByText('Ajit Pandit')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mark Inactive' })).toBeInTheDocument();
   });
 });

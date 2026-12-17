@@ -3,6 +3,8 @@
   line-height: 1.5;
   color: #212121;
   background-color: #f1f3f6;
+  --text: #212121;
+  --muted: #4b5563;
   --ipl-navy: #0f2557;
   --ipl-navy-dark: #09183b;
   --ipl-gold: #f59e0b;
@@ -448,8 +450,8 @@ body {
   top: 100%;
   right: 0;
   min-width: 220px;
-  background: var(--surface);
-  color: var(--text);
+  background: #ffffff;
+  color: #111827;
   border: 1px solid var(--border);
   border-radius: 6px;
   box-shadow: 0 10px 25px rgba(15, 37, 87, 0.22);
@@ -471,32 +473,39 @@ body {
 .profile-dropdown-item {
   width: 100%;
   text-align: left;
-  background: transparent;
+  background: #ffffff;
   border: none;
   border-radius: 4px;
   padding: 0.5rem 0.65rem;
   font-size: 0.9rem;
-  color: var(--text);
+  font-weight: 600;
+  color: #111827;
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
 }
 
-.profile-dropdown-item:hover {
-  background: #f1f5f9;
+.profile-dropdown-item:hover,
+.profile-dropdown-item:focus-visible {
+  background: #eef2ff;
   color: var(--ipl-navy);
 }
 
-.btn-logout-emoji {
+.btn-logout-icon {
   background: var(--ipl-gold);
   color: var(--ipl-navy);
   border: none;
   border-radius: 4px;
-  padding: 0.4rem 0.7rem;
-  font-size: 1.1rem;
+  padding: 0.4rem 0.65rem;
   line-height: 1;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.btn-logout-emoji:hover {
+.btn-logout-icon:hover {
   filter: brightness(0.95);
 }
 
