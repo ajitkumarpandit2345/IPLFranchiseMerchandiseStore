@@ -133,7 +133,7 @@ export function App({ client = apiClient }: AppProps) {
                 className={view.name === 'cart' ? 'nav-btn active' : 'nav-btn'}
                 onClick={() => setView({ name: 'cart' })}
               >
-                Cart ({cartCount})
+                Cart (<span key={cartCount} className="cart-badge-pop">{cartCount}</span>)
               </button>
             ) : null}
           </nav>

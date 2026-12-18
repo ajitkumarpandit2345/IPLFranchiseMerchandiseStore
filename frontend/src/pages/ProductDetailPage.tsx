@@ -4,6 +4,7 @@ import type { ProductDto, UserDto } from '../api/types';
 import { formatInr, newClientId } from '../utils/format';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { ProductArtwork } from '../components/ProductArtwork';
+import { Tilt3DCard } from '../components/Tilt3DCard';
 
 interface ProductDetailPageProps {
   client: IplStoreApiClient;
@@ -100,12 +101,14 @@ export function ProductDetailPage({
       {!loading && product ? (
         <article className="detail-card">
           <div className="detail-split">
-            <ProductArtwork
-              franchise={product.franchise}
-              type={product.type}
-              isLimitedEdition={product.isLimitedEdition}
-              size="detail"
-            />
+            <Tilt3DCard className="detail-showcase-3d">
+              <ProductArtwork
+                franchise={product.franchise}
+                type={product.type}
+                isLimitedEdition={product.isLimitedEdition}
+                size="detail"
+              />
+            </Tilt3DCard>
             <div>
               <div className="card-header">
                 <span className="badge">{product.franchise}</span>

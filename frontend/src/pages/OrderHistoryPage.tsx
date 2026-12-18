@@ -110,36 +110,38 @@ export function OrderHistoryPage({ client, onSelectProduct }: OrderHistoryPagePr
 
                   <ShippingTracker status={order.shippingStatus} history={order.trackingHistory} />
 
-                  <table className="data-table" style={{ marginTop: '0.5rem' }}>
-                    <thead>
-                      <tr>
-                        <th>Item</th>
-                        <th>Franchise</th>
-                        <th>Unit Price</th>
-                        <th>Qty</th>
-                        <th>Line Total</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {order.lines.map((line) => (
-                        <tr key={line.productId}>
-                          <td>
-                            <button
-                              type="button"
-                              className="link-btn"
-                              onClick={() => onSelectProduct(line.productId)}
-                            >
-                              {line.productName}
-                            </button>
-                          </td>
-                          <td>{line.tenantId ? line.tenantId.toUpperCase() : '-'}</td>
-                          <td>{formatInr(line.unitPriceInr)}</td>
-                          <td>{line.quantity}</td>
-                          <td>{formatInr(line.lineTotalInr)}</td>
+                  <div className="table-scroll">
+                    <table className="data-table" style={{ marginTop: '0.5rem' }}>
+                      <thead>
+                        <tr>
+                          <th>Item</th>
+                          <th>Franchise</th>
+                          <th>Unit Price</th>
+                          <th>Qty</th>
+                          <th>Line Total</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {order.lines.map((line) => (
+                          <tr key={line.productId}>
+                            <td>
+                              <button
+                                type="button"
+                                className="link-btn"
+                                onClick={() => onSelectProduct(line.productId)}
+                              >
+                                {line.productName}
+                              </button>
+                            </td>
+                            <td>{line.tenantId ? line.tenantId.toUpperCase() : '-'}</td>
+                            <td>{formatInr(line.unitPriceInr)}</td>
+                            <td>{line.quantity}</td>
+                            <td>{formatInr(line.lineTotalInr)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
 
                   <div className="card-header" style={{ marginTop: '0.5rem', marginBottom: 0 }}>
                     <div className="muted">

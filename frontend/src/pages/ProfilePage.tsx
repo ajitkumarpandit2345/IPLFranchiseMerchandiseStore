@@ -110,50 +110,52 @@ export function ProfilePage({ client, section = 'details' }: ProfilePageProps) {
           {shoppers.length === 0 ? (
             <p className="muted">No registered shoppers found.</p>
           ) : (
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Email</th>
-                  <th>Status</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shoppers.map((s) => (
-                  <tr key={s.id}>
-                    <td>{s.fullName}</td>
-                    <td>{s.email}</td>
-                    <td>
-                      <span className={s.isActive ? 'badge badge-success' : 'badge'}>
-                        {s.isActive ? 'Active' : 'Inactive'}
-                      </span>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        onClick={async () => {
-                          setError(null);
-                          setStatusMessage(null);
-                          try {
-                            const updated = await client.updateUserStatus(s.id, !s.isActive);
-                            setShoppers((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
-                            setStatusMessage(
-                              `${updated.fullName} marked ${updated.isActive ? 'Active' : 'Inactive'}.`
-                            );
-                          } catch (err) {
-                            setError(err);
-                          }
-                        }}
-                      >
-                        {s.isActive ? 'Mark Inactive' : 'Mark Active'}
-                      </button>
-                    </td>
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Status</th>
+                    <th>Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {shoppers.map((s) => (
+                    <tr key={s.id}>
+                      <td>{s.fullName}</td>
+                      <td>{s.email}</td>
+                      <td>
+                        <span className={s.isActive ? 'badge badge-success' : 'badge'}>
+                          {s.isActive ? 'Active' : 'Inactive'}
+                        </span>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={async () => {
+                            setError(null);
+                            setStatusMessage(null);
+                            try {
+                              const updated = await client.updateUserStatus(s.id, !s.isActive);
+                              setShoppers((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+                              setStatusMessage(
+                                `${updated.fullName} marked ${updated.isActive ? 'Active' : 'Inactive'}.`
+                              );
+                            } catch (err) {
+                              setError(err);
+                            }
+                          }}
+                        >
+                          {s.isActive ? 'Mark Inactive' : 'Mark Active'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       ) : null}

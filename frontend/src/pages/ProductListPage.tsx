@@ -5,6 +5,7 @@ import { formatInr } from '../utils/format';
 import { getTeamTheme } from '../utils/teamTheme';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { ProductArtwork } from '../components/ProductArtwork';
+import { Tilt3DCard } from '../components/Tilt3DCard';
 
 interface ProductListPageProps {
   client: IplStoreApiClient;
@@ -277,20 +278,36 @@ export function ProductListPage({
                 </div>
               ) : (
                 <div className="product-grid">
-                  {data.items.map((product) => (
-                    <article key={product.id} className="card product-card">
-                      <ProductArtwork
-                        franchise={product.franchise}
-                        type={product.type}
-                        isLimitedEdition={product.isLimitedEdition}
-                      />
+                  {data.items.map((product, idx) => (
+                    <Tilt3DCard
+                      key={product.id}
+                      as="article"
+                      className="card product-card"
+                      style={{ '--i': idx } as React.CSSProperties}
+                    >
+                      <div
+                        className="product-card-clickable"
+                        onClick={() => onSelectProduct(product.id)}
+                      >
+                        <ProductArtwork
+                          franchise={product.franchise}
+                          type={product.type}
+                          isLimitedEdition={product.isLimitedEdition}
+                        />
+                      </div>
                       <div className="product-card-body">
                         <div>
                           <div className="card-header">
                             <span className="badge">{product.franchise}</span>
                             <span className="muted">{product.type}</span>
                           </div>
-                          <h3 style={{ margin: '0.25rem 0 0.45rem', fontSize: '1.02rem' }}>{product.name}</h3>
+                          <h3
+                            className="product-card-clickable"
+                            style={{ margin: '0.25rem 0 0.45rem', fontSize: '1.02rem' }}
+                            onClick={() => onSelectProduct(product.id)}
+                          >
+                            {product.name}
+                          </h3>
                         </div>
                         <div>
                           <p className="price" style={{ margin: '0.2rem 0' }}>
@@ -311,7 +328,7 @@ export function ProductListPage({
                           </button>
                         </div>
                       </div>
-                    </article>
+                    </Tilt3DCard>
                   ))}
                 </div>
               )}
