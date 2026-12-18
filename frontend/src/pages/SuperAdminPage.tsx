@@ -81,17 +81,32 @@ export function SuperAdminPage({ client, onSelectProduct }: SuperAdminPageProps)
     <section aria-labelledby="superadmin-heading">
       <h2 id="superadmin-heading">Super Admin Console</h2>
 
+      <div className="kpi-grid">
+        <div className="kpi-card">
+          <div className="muted">Franchises</div>
+          <div className="kpi-value">{franchises.length}</div>
+        </div>
+        <div className="kpi-card">
+          <div className="muted">Users & Admins</div>
+          <div className="kpi-value">{users.length}</div>
+        </div>
+        <div className="kpi-card">
+          <div className="muted">Platform Orders</div>
+          <div className="kpi-value">{orders.length}</div>
+        </div>
+      </div>
+
       <div className="nav-links" style={{ marginBottom: '1rem' }}>
-        <button type="button" className={tab === 'franchises' ? 'nav-btn active' : 'nav-btn'} onClick={() => setTab('franchises')}>
+        <button type="button" className={tab === 'franchises' ? 'btn btn-primary' : 'btn btn-secondary'} onClick={() => setTab('franchises')}>
           Franchises
         </button>
-        <button type="button" className={tab === 'users' ? 'nav-btn active' : 'nav-btn'} onClick={() => setTab('users')}>
+        <button type="button" className={tab === 'users' ? 'btn btn-primary' : 'btn btn-secondary'} onClick={() => setTab('users')}>
           Users & Admins
         </button>
-        <button type="button" className={tab === 'orders' ? 'nav-btn active' : 'nav-btn'} onClick={() => setTab('orders')}>
+        <button type="button" className={tab === 'orders' ? 'btn btn-primary' : 'btn btn-secondary'} onClick={() => setTab('orders')}>
           All Orders
         </button>
-        <button type="button" className={tab === 'audit' ? 'nav-btn active' : 'nav-btn'} onClick={() => setTab('audit')}>
+        <button type="button" className={tab === 'audit' ? 'btn btn-primary' : 'btn btn-secondary'} onClick={() => setTab('audit')}>
           Audit Trail
         </button>
       </div>

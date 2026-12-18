@@ -91,7 +91,7 @@ export function App({ client = apiClient }: AppProps) {
     <div className="app-shell">
       <header className="app-header">
         <div className="header-inner">
-          <div className="brand">
+          <div className="brand" onClick={() => setView({ name: 'catalogue' })}>
             <h1>IPL Frenz Store</h1>
             <span className="brand-sub">Official Franchise Merchandise</span>
           </div>
@@ -344,6 +344,14 @@ export function App({ client = apiClient }: AppProps) {
           />
         ) : null}
       </main>
+      <footer className="app-footer">
+        <div className="footer-inner">
+          <span>
+            <strong>IPL Frenz Store</strong> · Official 10-Franchise Matchday Merchandise
+          </span>
+          <span>Secured Checkout · Free Shipping Above ₹999 · Live Order Tracking</span>
+        </div>
+      </footer>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { IplStoreApiClient } from '../api/client';
 import type { ProductDto, UserDto } from '../api/types';
 import { formatInr, newClientId } from '../utils/format';
 import { ErrorBanner } from '../components/ErrorBanner';
+import { ProductArtwork } from '../components/ProductArtwork';
 
 interface ProductDetailPageProps {
   client: IplStoreApiClient;
@@ -98,19 +99,27 @@ export function ProductDetailPage({
 
       {!loading && product ? (
         <article className="detail-card">
-          <div className="card-header">
-            <span className="badge">{product.franchise}</span>
-            {product.isLimitedEdition ? <span className="badge badge-limited">Limited Edition</span> : null}
-          </div>
-          <h2 id="product-detail-heading">{product.name}</h2>
-          <p>{product.description}</p>
-          <p className="price">{formatInr(product.priceInr)}</p>
-          <p>
-            Stock: <strong>{product.stockQuantity}</strong> ({product.stockStatus})
-          </p>
-          {product.isLimitedEdition ? (
-            <p className="muted">Limited edition run of {product.editionSize ?? product.stockQuantity}</p>
-          ) : null}
+          <div className="detail-split">
+            <ProductArtwork
+              franchise={product.franchise}
+              type={product.type}
+              isLimitedEdition={product.isLimitedEdition}
+              size="detail"
+            />
+            <div>
+              <div className="card-header">
+                <span className="badge">{product.franchise}</span>
+                {product.isLimitedEdition ? <span className="badge badge-limited">Limited Edition</span> : null}
+              </div>
+              <h2 id="product-detail-heading" style={{ marginTop: 0 }}>{product.name}</h2>
+              <p className="muted">{product.description}</p>
+              <p className="price" style={{ fontSize: '1.5rem' }}>{formatInr(product.priceInr)}</p>
+              <p>
+                Stock: <strong>{product.stockQuantity}</strong> ({product.stockStatus})
+              </p>
+              {product.isLimitedEdition ? (
+                <p className="muted">Limited edition run of {product.editionSize ?? product.stockQuantity}</p>
+              ) : null}
 
           {!isOperator ? (
             <form onSubmit={handleAddToCart} className="inline-form" noValidate>
@@ -152,6 +161,8 @@ export function ProductDetailPage({
           ) : (
             <p className="muted">Viewing in {currentUser?.role} read-only mode.</p>
           )}
+            </div>
+          </div>
 
           {validationError ? (
             <p role="alert" className="field-error">

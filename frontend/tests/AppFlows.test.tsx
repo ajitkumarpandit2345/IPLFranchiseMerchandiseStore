@@ -353,7 +353,8 @@ describe('Frontend v2 flows, validation, auth gate, retry safety, and accessibil
     render(<App client={client} />);
 
     await waitFor(() => expect(searchSpy).toHaveBeenCalledWith(expect.objectContaining({ pageSize: 8 })));
-    expect(screen.getByText('IPL Frenz Store')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'IPL Frenz Store', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Official 10-Team IPL Matchday Gear', level: 2 })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Cart/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Orders$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Franchise Portal$/i })).not.toBeInTheDocument();

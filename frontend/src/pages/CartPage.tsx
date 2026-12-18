@@ -117,96 +117,111 @@ export function CartPage({ client, onProceedToCheckout, onCartChanged }: CartPag
               </div>
             ) : null}
 
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Product</th>
-                  <th>Unit price</th>
-                  <th>Quantity</th>
-                  <th>Line total</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {cart.items.map((item) => (
-                  <tr key={item.productId}>
-                    <td>
-                      <strong>{item.productName}</strong>
-                      {item.priceChanged ? (
-                        <div className="warning-text">
-                          Price updated from {formatInr(item.unitPriceAtAdd)} to {formatInr(item.currentUnitPrice)}
-                        </div>
-                      ) : null}
-                      {item.insufficientStock ? (
-                        <div className="error-text">Only {item.availableStock} left in stock</div>
-                      ) : null}
-                    </td>
-                    <td>{formatInr(item.currentUnitPrice)}</td>
-                    <td>
-                      <label htmlFor={`qty-${item.productId}`} className="sr-only">
-                        Quantity for {item.productName}
-                      </label>
-                      <input
-                        id={`qty-${item.productId}`}
-                        type="number"
-                        inputMode="numeric"
-                        min={1}
-                        max={10}
-                        step={1}
-                        value={draftQuantities[item.productId] ?? String(item.quantity)}
-                        disabled={busyProductId === item.productId}
-                        onChange={(e) => {
-                          const next = e.target.value;
-                          if (next === '' || /^\d+$/.test(next)) {
-                            setDraftQuantities((prev) => ({ ...prev, [item.productId]: next }));
-                          }
-                        }}
-                        onBlur={() => {
-                          const raw = (draftQuantities[item.productId] ?? '').trim();
-                          const parsed = Number(raw);
-                          if (raw === '') {
-                            setDraftQuantities((prev) => ({ ...prev, [item.productId]: String(item.quantity) }));
-                            return;
-                          }
-                          if (parsed !== item.quantity) {
-                            void handleQuantityChange(item.productId, parsed);
-                          }
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.currentTarget.blur();
-                          }
-                        }}
-                      />
-                    </td>
-                    <td>{formatInr(item.lineTotalInr)}</td>
-                    <td>
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        disabled={busyProductId === item.productId}
-                        onClick={() => handleRemove(item.productId)}
-                      >
-                        Remove
-                      </button>
-                    </td>
+            <div className="cart-split">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Product</th>
+                    <th>Unit price</th>
+                    <th>Quantity</th>
+                    <th>Line total</th>
+                    <th>Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {cart.items.map((item) => (
+                    <tr key={item.productId}>
+                      <td>
+                        <strong>{item.productName}</strong>
+                        {item.priceChanged ? (
+                          <div className="warning-text">
+                            Price updated from {formatInr(item.unitPriceAtAdd)} to {formatInr(item.currentUnitPrice)}
+                          </div>
+                        ) : null}
+                        {item.insufficientStock ? (
+                          <div className="error-text">Only {item.availableStock} left in stock</div>
+                        ) : null}
+                      </td>
+                      <td>{formatInr(item.currentUnitPrice)}</td>
+                      <td>
+                        <label htmlFor={`qty-${item.productId}`} className="sr-only">
+                          Quantity for {item.productName}
+                        </label>
+                        <input
+                          id={`qty-${item.productId}`}
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          max={10}
+                          step={1}
+                          value={draftQuantities[item.productId] ?? String(item.quantity)}
+                          disabled={busyProductId === item.productId}
+                          onChange={(e) => {
+                            const next = e.target.value;
+                            if (next === '' || /^\d+$/.test(next)) {
+                              setDraftQuantities((prev) => ({ ...prev, [item.productId]: next }));
+                            }
+                          }}
+                          onBlur={() => {
+                            const raw = (draftQuantities[item.productId] ?? '').trim();
+                            const parsed = Number(raw);
+                            if (raw === '') {
+                              setDraftQuantities((prev) => ({ ...prev, [item.productId]: String(item.quantity) }));
+                              return;
+                            }
+                            if (parsed !== item.quantity) {
+                              void handleQuantityChange(item.productId, parsed);
+                            }
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.currentTarget.blur();
+                            }
+                          }}
+                        />
+                      </td>
+                      <td>{formatInr(item.lineTotalInr)}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          disabled={busyProductId === item.productId}
+                          onClick={() => handleRemove(item.productId)}
+                        >
+                          Remove
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
 
-            <div className="totals-box">
-              <p>Subtotal: {formatInr(cart.subtotalInr)}</p>
-              <p>Shipping: {cart.shippingInr === 0 ? 'Free' : formatInr(cart.shippingInr)}</p>
-              <p className="total">Total: {formatInr(cart.totalInr)}</p>
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={!cart.canCheckout}
-                onClick={onProceedToCheckout}
-              >
-                Proceed to checkout
-              </button>
+              <div className="totals-box">
+                <h3 style={{ marginTop: 0 }}>Order Summary</h3>
+                <div className="muted">
+                  {cart.subtotalInr >= 999
+                    ? 'Free shipping unlocked!'
+                    : `Add ${formatInr(999 - cart.subtotalInr)} more for free shipping`}
+                </div>
+                <div className="shipping-progress-track" aria-hidden="true">
+                  <div
+                    className="shipping-progress-fill"
+                    style={{ width: `${Math.min(100, Math.round((cart.subtotalInr / 999) * 100))}%` }}
+                  />
+                </div>
+                <p>Subtotal: {formatInr(cart.subtotalInr)}</p>
+                <p>Shipping: {cart.shippingInr === 0 ? 'Free' : formatInr(cart.shippingInr)}</p>
+                <p className="total">Total: {formatInr(cart.totalInr)}</p>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  style={{ width: '100%' }}
+                  disabled={!cart.canCheckout}
+                  onClick={onProceedToCheckout}
+                >
+                  Proceed to checkout
+                </button>
+              </div>
             </div>
           </>
         )

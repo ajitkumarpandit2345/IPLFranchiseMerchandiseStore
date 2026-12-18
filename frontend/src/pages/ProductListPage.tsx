@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { IplStoreApiClient } from '../api/client';
 import type { PagedResult, ProductDto, ProductType } from '../api/types';
 import { formatInr } from '../utils/format';
+import { getTeamTheme } from '../utils/teamTheme';
 import { ErrorBanner } from '../components/ErrorBanner';
+import { ProductArtwork } from '../components/ProductArtwork';
 
 interface ProductListPageProps {
   client: IplStoreApiClient;
@@ -103,6 +105,20 @@ export function ProductListPage({
 
   return (
     <section aria-labelledby="catalogue-heading">
+      <div className="hero-banner">
+        <div>
+          <span className="hero-eyebrow">Season 2026 Official Store</span>
+          <h2>Official 10-Team IPL Matchday Gear</h2>
+          <p>
+            Shop authentic jerseys, caps, flags, and signed collectibles across all 10 IPL franchises — sorted from lowest price first.
+          </p>
+        </div>
+        <div className="hero-pills">
+          <span className="hero-stat-pill">10 Franchises · 50+ Items</span>
+          <span className="hero-stat-pill">Free Delivery Above ₹999</span>
+        </div>
+      </div>
+
       <div className="quick-strip" aria-label="Quick category and franchise filters">
         <span className="muted">Quick Filters:</span>
         <button
@@ -129,19 +145,23 @@ export function ProductListPage({
             {t}
           </button>
         ))}
-        {FRANCHISES.slice(0, 4).map((f) => (
-          <button
-            key={f}
-            type="button"
-            className={franchise === f ? 'chip active' : 'chip'}
-            onClick={() => {
-              setFranchise(franchise === f ? '' : f);
-              resetPaging();
-            }}
-          >
-            {f}
-          </button>
-        ))}
+        {FRANCHISES.slice(0, 6).map((f) => {
+          const theme = getTeamTheme(f);
+          return (
+            <button
+              key={f}
+              type="button"
+              className={franchise === f ? 'chip active' : 'chip'}
+              onClick={() => {
+                setFranchise(franchise === f ? '' : f);
+                resetPaging();
+              }}
+            >
+              <span className="team-dot" style={{ backgroundColor: theme.primary }} aria-hidden="true" />
+              {theme.code}
+            </button>
+          );
+        })}
       </div>
 
       <div className="catalogue-layout">
@@ -259,30 +279,38 @@ export function ProductListPage({
                 <div className="product-grid">
                   {data.items.map((product) => (
                     <article key={product.id} className="card product-card">
-                      <div className="card-header">
-                        <span className="badge">{product.franchise}</span>
-                        {product.isLimitedEdition ? <span className="badge badge-limited">Limited Edition</span> : null}
+                      <ProductArtwork
+                        franchise={product.franchise}
+                        type={product.type}
+                        isLimitedEdition={product.isLimitedEdition}
+                      />
+                      <div className="product-card-body">
+                        <div>
+                          <div className="card-header">
+                            <span className="badge">{product.franchise}</span>
+                            <span className="muted">{product.type}</span>
+                          </div>
+                          <h3 style={{ margin: '0.25rem 0 0.45rem', fontSize: '1.02rem' }}>{product.name}</h3>
+                        </div>
+                        <div>
+                          <p className="price" style={{ margin: '0.2rem 0' }}>
+                            {formatInr(product.priceInr)}
+                          </p>
+                          <p className="muted" style={{ margin: '0 0 0.75rem' }}>
+                            {product.stockStatus === 'OutOfStock'
+                              ? 'Out of stock'
+                              : `${product.stockStatus} (${product.stockQuantity} left)`}
+                          </p>
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            style={{ width: '100%' }}
+                            onClick={() => onSelectProduct(product.id)}
+                          >
+                            View Details
+                          </button>
+                        </div>
                       </div>
-                      <h3 style={{ margin: '0.4rem 0' }}>{product.name}</h3>
-                      <p className="muted" style={{ margin: '0 0 0.5rem' }}>
-                        {product.type}
-                      </p>
-                      <p className="price" style={{ margin: '0.25rem 0' }}>
-                        {formatInr(product.priceInr)}
-                      </p>
-                      <p className="muted" style={{ margin: '0 0 0.75rem' }}>
-                        {product.stockStatus === 'OutOfStock'
-                          ? 'Out of stock'
-                          : `${product.stockStatus} (${product.stockQuantity} left)`}
-                      </p>
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        style={{ width: '100%' }}
-                        onClick={() => onSelectProduct(product.id)}
-                      >
-                        View Details
-                      </button>
                     </article>
                   ))}
                 </div>

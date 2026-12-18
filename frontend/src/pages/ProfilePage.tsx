@@ -51,7 +51,20 @@ export function ProfilePage({ client, section = 'details' }: ProfilePageProps) {
 
       {section === 'details' && user ? (
         <div className="card" style={{ marginBottom: '1.25rem' }}>
-          <h3 style={{ marginTop: 0 }}>Account Details</h3>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1rem' }}>
+            <span className="profile-avatar" aria-hidden="true">
+              {user.fullName
+                .split(' ')
+                .filter(Boolean)
+                .slice(0, 2)
+                .map((p) => p[0]?.toUpperCase() ?? '')
+                .join('')}
+            </span>
+            <div>
+              <h3 style={{ margin: 0 }}>Account Details</h3>
+              <span className="muted">{user.role} Account</span>
+            </div>
+          </div>
           <div className="profile-grid">
             <div>
               <div className="muted">Full Name</div>

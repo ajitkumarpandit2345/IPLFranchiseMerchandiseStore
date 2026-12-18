@@ -145,17 +145,32 @@ export function FranchisePortalPage({ client, onSelectProduct }: FranchisePortal
         ) : null}
       </div>
 
+      <div className="kpi-grid">
+        <div className="kpi-card">
+          <div className="muted">Listed Products</div>
+          <div className="kpi-value">{products.length}</div>
+        </div>
+        <div className="kpi-card">
+          <div className="muted">Low / Out of Stock</div>
+          <div className="kpi-value">{products.filter((p) => p.stockQuantity <= 5).length}</div>
+        </div>
+        <div className="kpi-card">
+          <div className="muted">Franchise Orders</div>
+          <div className="kpi-value">{orders.length}</div>
+        </div>
+      </div>
+
       <div className="nav-links" style={{ marginBottom: '1rem' }}>
         <button
           type="button"
-          className={tab === 'products' ? 'nav-btn active' : 'nav-btn'}
+          className={tab === 'products' ? 'btn btn-primary' : 'btn btn-secondary'}
           onClick={() => setTab('products')}
         >
           My Products
         </button>
         <button
           type="button"
-          className={tab === 'orders' ? 'nav-btn active' : 'nav-btn'}
+          className={tab === 'orders' ? 'btn btn-primary' : 'btn btn-secondary'}
           onClick={() => setTab('orders')}
         >
           Franchise Orders

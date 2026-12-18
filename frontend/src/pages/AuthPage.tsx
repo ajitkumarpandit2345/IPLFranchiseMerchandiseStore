@@ -42,16 +42,16 @@ export function AuthPage({ client, onAuthenticated, title = 'Account Access' }: 
   };
 
   return (
-    <section aria-labelledby="auth-heading" className="card">
-      <h2 id="auth-heading">{title}</h2>
+    <section aria-labelledby="auth-heading" className="auth-card">
+      <h2 id="auth-heading" style={{ marginTop: 0 }}>{title}</h2>
       <p className="muted">
         Login or sign up to complete your order. Any items in your guest cart will be merged automatically.
       </p>
 
-      <div className="nav-links" style={{ marginBottom: '1rem' }}>
+      <div className="segmented-tabs">
         <button
           type="button"
-          className={mode === 'login' ? 'nav-btn active' : 'nav-btn'}
+          className={mode === 'login' ? 'segmented-tab active' : 'segmented-tab'}
           onClick={() => {
             setMode('login');
             setError(null);
@@ -61,7 +61,7 @@ export function AuthPage({ client, onAuthenticated, title = 'Account Access' }: 
         </button>
         <button
           type="button"
-          className={mode === 'signup' ? 'nav-btn active' : 'nav-btn'}
+          className={mode === 'signup' ? 'segmented-tab active' : 'segmented-tab'}
           onClick={() => {
             setMode('signup');
             setError(null);
